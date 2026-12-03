@@ -23,7 +23,6 @@ export const useSideMenu = () => useContext(MenuContext);
 // Qaysi bo'lim ochiq — manzilga qarab (menyuda belgilanadi)
 function sectionOf(pathname) {
   if (pathname.startsWith("/sozlamalar")) return "sozlamalar";
-  if (pathname.startsWith("/haqida")) return "haqida";
   if (pathname.startsWith("/taklif")) return "taklif";
   if (pathname.startsWith("/elon")) return "elon";
   return "asosiy";
@@ -83,7 +82,6 @@ function MenuPanel({ progress, close }) {
   const invite = { id: "taklif", icon: "🎁", label: "Do'stlarni taklif qilish", href: "/taklif" };
   const bottom = [
     { id: "sozlamalar", icon: "⚙️", label: "Sozlamalar", href: "/sozlamalar" },
-    { id: "haqida", icon: "ℹ️", label: "Dastur haqida", href: "/haqida" },
   ];
 
   // Avval panel yopiladi, keyin bo'lim almashadi — ikkalasi bir vaqtda bo'lsa animatsiya qotib qoladi.

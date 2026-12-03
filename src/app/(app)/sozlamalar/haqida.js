@@ -4,7 +4,7 @@ import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View
 import * as Clipboard from "expo-clipboard";
 import Constants from "expo-constants";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, space, themed } from "../../theme.js";
+import { colors, radius, space, themed } from "../../../theme.js";
 
 const AUTHOR = { name: "Meliboev Azimjon", telegram: "gt_rushsher" };
 
@@ -28,7 +28,7 @@ export default function AboutScreen() {
       <View style={styles.hero}>
         <View style={styles.heroBubble1} />
         <View style={styles.heroBubble2} />
-        <Image source={require("../../../assets/icon.png")} style={styles.logo} />
+        <Image source={require("../../../../assets/icon.png")} style={styles.logo} />
         <Text style={styles.appName}>Yuk Ekspert</Text>
         <Text style={styles.version}>Versiya {version}</Text>
         <Text style={styles.heroText}>

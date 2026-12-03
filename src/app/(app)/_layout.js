@@ -50,18 +50,6 @@ export default function AppLayout() {
             headerShadowVisible: false,
           }}
         />
-        <Stack.Screen
-          name="haqida"
-          options={{
-            headerShown: true,
-            title: "Dastur haqida",
-            headerLeft: () => <MenuButton />,
-            headerStyle: { backgroundColor: colors.card },
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontWeight: "700" },
-            headerShadowVisible: false,
-          }}
-        />
       </Stack>
       <NotifyPrompt />
     </SideMenuProvider>
