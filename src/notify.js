@@ -95,6 +95,13 @@ export async function freeBattery() {
   }
 }
 
+// Hisobdan chiqildi (o'zi chiqdi yoki boshqa qurilmadan chiqarildi): telefon tokeni bekor qilinadi — bu telefonga
+// eski hisobning e'lonlari kelmasin. Qayta kirganda registerToken yangisini oladi
+export function forgetPushToken() {
+  if (!native) return;
+  Notifications.unregisterForNotificationsAsync().catch(() => {});
+}
+
 // Token serverga (har ochilishda — token almashib qolishi mumkin). google-services.json siz yig'ilgan APK da token yo'q — indamaymiz
 export async function registerToken() {
   if (!native) return;

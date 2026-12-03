@@ -12,7 +12,16 @@ export default function StatusScreen() {
     <SafeAreaView style={styles.page}>
       <View style={styles.center}>
         {status === "blocked" ? (
-          <Notice title={`⛔ ${error || BLOCKED_TEXT}`} />
+          // Tugmalarsiz bu ekrandan chiqib bo'lmasdi (ilovani yopib ochishdan boshqa yo'l qolmasdi)
+          <Notice
+            title={`⛔ ${error || BLOCKED_TEXT}`}
+            action={
+              <>
+                <Button title="Qayta tekshirish" onPress={connect} />
+                <Button title="Boshqa hisob bilan kirish" kind="link" onPress={leave} />
+              </>
+            }
+          />
         ) : status === "offline" ? (
           <Notice
             title="📡 Server bilan aloqa yo'q"

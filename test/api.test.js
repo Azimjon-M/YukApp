@@ -89,3 +89,24 @@ test("JSON emas (nginx sahifasi) — «Server hozir ishlamayapti»", async () =>
   setup([{ ok: false, status: 404, json: async () => { throw new SyntaxError("html"); } }]);
   await assert.rejects(request("GET", "/pub/me", { retry: false }), (e) => e.code === "offline" && e.status === 404);
 });
+
+test("tokensiz so'rovdagi blocked (kirish ekrani) — onBlocked chaqirilmaydi, xato matni qaytadi", async () => {
+  const { events } = setup([reply(403, { error: "Uzr, sizga xizmat ko'rsata olmaymiz!", code: "blocked" })]);
+  await assert.rejects(requestLoginCode("@a"), (e) => e.code === "blocked" && /Uzr/.test(e.message));
+  assert.deepEqual(events.blocked, []);
+});
+
+test("javob vaqtida kelmasa (timeout) — qayta urinilmaydi", async () => {
+  const calls = [];
+  configureApi({
+    baseUrl: "https://example.test",
+    getToken: () => "TOK",
+    sleep: async () => {},
+    fetch: (url, options) => {
+      calls.push(url);
+      return new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(new Error("aborted"))));
+    },
+  });
+  await assert.rejects(request("GET", "/pub/me", { timeout: 20 }), (e) => e.code === "offline" && e.timedOut === true);
+  assert.equal(calls.length, 1);
+});

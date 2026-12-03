@@ -62,6 +62,7 @@ export async function request(method, path, options = {}) {
       const again =
         attempt < delays.length &&
         error.code === "offline" &&
+        !error.timedOut && // 20 soniya kutib javob kelmadi — yana 4 marta kutilmaydi (aylanma belgi 2 daqiqa turib qolardi)
         (NOT_REACHED.has(error.status) || (!error.status && IDEMPOTENT.has(method)));
       if (!again) throw error;
       await settings.sleep(delays[attempt]);
@@ -78,7 +79,13 @@ async function requestOnce(method, path, { body, token = settings.getToken(), ti
 
   // AbortController — javob 20 s da kelmasa so'rovni to'xtatadi
   const controller = typeof AbortController === "function" ? new AbortController() : null;
-  const timer = controller ? setTimeout(() => controller.abort(), timeout) : null;
+  let timedOut = false;
+  const timer = controller
+    ? setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeout)
+    : null;
   let response;
   try {
     response = await settings.fetch(`${settings.baseUrl}${path}`, {
@@ -88,7 +95,9 @@ async function requestOnce(method, path, { body, token = settings.getToken(), ti
       signal: controller?.signal,
     });
   } catch {
-    throw new ApiError("Server bilan aloqa yo'q. Internetni tekshiring va qayta urinib ko'ring.", { code: "offline" });
+    const error = new ApiError("Server bilan aloqa yo'q. Internetni tekshiring va qayta urinib ko'ring.", { code: "offline" });
+    error.timedOut = timedOut;
+    throw error;
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -102,11 +111,13 @@ async function requestOnce(method, path, { body, token = settings.getToken(), ti
   // 200 va 202 (kirish hali tasdiqlanmagan) — ikkalasi ham "ok"
   if (response.ok && json) return json;
 
-  if (json?.code === "blocked") settings.onBlocked(json.error);
+  // Tokensiz so'rovdagi «bloklangan» (kirish ekranida bloklangan raqam terildi) — oddiy xato: matni o'sha yerda chiqadi
+  if (json?.code === "blocked" && token) settings.onBlocked(json.error);
   if (response.status === 426 && json?.code === "update") settings.onUpdate();
   // Token bilan yuborilgan so'rovga 401 — token eskirgan yoki hisob o'chirilgan. Tokensiz so'rovning 401 i (masalan,
   // kirish) — oddiy xato
-  if (response.status === 401 && token) settings.onAuthLost(json?.error ?? null);
+  // Faqat hozirgi token bo'lsa: qayta kirilgandan keyin kelgan eski so'rov javobi yangi kirishni chiqarib yubormasin
+  if (response.status === 401 && token && token === settings.getToken()) settings.onAuthLost(json?.error ?? null);
   if (json?.error) throw new ApiError(json.error, { status: response.status, code: json.code ?? null, field: json.field ?? null, data: json });
   // JSON emas — server ishlamayapti (nginx xato sahifasi, Cloudflare)
   throw new ApiError("Server hozir ishlamayapti. Birozdan keyin qayta urinib ko'ring.", { status: response.status, code: "offline" });

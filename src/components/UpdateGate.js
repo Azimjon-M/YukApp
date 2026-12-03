@@ -68,6 +68,18 @@ export function UpdateGate() {
     if (stale) check();
   }, [stale, check]);
 
+  // Ilova yangi — oldin yuklab olingan o'rnatish fayllari (har biri ~30 MB) telefon xotirasidan o'chiriladi
+  const upToDate = Boolean(OWN && latest) && !isOutdated(OWN, latest);
+  useEffect(() => {
+    if (!upToDate) return;
+    try {
+      const dir = new Directory(Paths.cache, "apk");
+      if (dir.exists) dir.delete();
+    } catch {
+      // o'chirilmadi — Android keshni o'zi tozalaydi
+    }
+  }, [upToDate]);
+
   if (!isOutdated(OWN, latest)) return null;
 
   const update = async () => {

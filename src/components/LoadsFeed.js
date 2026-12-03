@@ -54,10 +54,25 @@ function cachedFeed(key, profileKey) {
   }
   return hit && hit.profileKey === profileKey && Array.isArray(hit.items) ? hit.items : null;
 }
+// Faylga yozish siyraklashtirilgan: gavjum paytda e'lon har 3 soniyada keladi — har safar 500 ta e'lonni matnga aylantirib
+// yozish telefonni bekorga band qilardi. Xotiradagi nusxa darhol yangilanadi, faylga — ko'pi bilan 5 soniyada bir marta
+// va ilova fonga o'tganda (yopilib ketsa ham oxirgisi saqlansin)
+const SAVE_MS = 5_000;
+const unsaved = new Set(); // faylga hali yozilmagan kalitlar
+let saveTimer = null;
+function saveFeeds() {
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = null;
+  for (const key of unsaved) writeCache(key, memory.get(key));
+  unsaved.clear();
+}
+AppState.addEventListener("change", (next) => {
+  if (next !== "active") saveFeeds();
+});
 function rememberFeed(key, profileKey, items) {
-  const hit = { profileKey, items };
-  memory.set(key, hit);
-  writeCache(key, hit);
+  memory.set(key, { profileKey, items });
+  unsaved.add(key);
+  if (!saveTimer) saveTimer = setTimeout(saveFeeds, SAVE_MS);
 }
 
 const timeOf = (item) => item.post?.postedAt ?? item.createdAt ?? 0;

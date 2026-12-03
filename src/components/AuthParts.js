@@ -58,7 +58,8 @@ export function useDeviceGate() {
     }
   };
   const cancel = () => {
-    if (!pick) return;
+    // «Chiqarish» ketayotganda bekor qilinmaydi: aks holda u qurilma chiqarilib, bu telefon baribir kirmay qolardi
+    if (!pick || pick.busy) return;
     setPick(null);
     pick.reject(new ApiError("Kirish bekor qilindi — qurilma chiqarilmadi.", { code: "cancelled" }));
   };

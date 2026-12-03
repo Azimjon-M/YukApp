@@ -14,7 +14,18 @@ export default function AccountSettingsScreen() {
   const { me, botUsername, refreshMe, leave } = useSession();
   const { busy, run } = useRunner();
   const [devices, setDevices] = useState(null); // { max, devices } | null
-  const loadDevices = useCallback(() => getDevices().then(setDevices, () => {}), []);
+  const [devicesFailed, setDevicesFailed] = useState(false);
+  const loadDevices = useCallback(
+    () =>
+      getDevices().then(
+        (next) => {
+          setDevices(next);
+          setDevicesFailed(false);
+        },
+        () => setDevicesFailed(true),
+      ),
+    [],
+  );
   useEffect(() => {
     loadDevices();
   }, [loadDevices]);
@@ -90,7 +101,7 @@ export default function AccountSettingsScreen() {
             </View>
           ))
         ) : (
-          <Hint>{devices ? "Ro'yxat bo'sh." : "Yuklanmoqda…"}</Hint>
+          <Hint>{devices ? "Ro'yxat bo'sh." : devicesFailed ? "Ro'yxat olinmadi — pastga tortib yangilang." : "Yuklanmoqda…"}</Hint>
         )}
         <Hint>Bir hisob ko'pi bilan {devices?.max ?? 2} ta qurilmada ochiladi. Yana kirilsa — bittasini chiqarish so'raladi.</Hint>
       </Section>

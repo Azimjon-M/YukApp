@@ -5,12 +5,13 @@
 //   scope:  yo'nalish doirasi (serverdagi ROUTE_SCOPE) — sozlamalar matni shunga qarab yoziladi
 // Ilova ochilganda: xotirada token bormi → bor bo'lsa GET /pub/me. Token 30 kun amal qiladi; eskirsa server 401 beradi
 // va ilova kirish ekraniga qaytadi (api.js onAuthLost).
-import { createContext, use, useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { validRouteScope } from "@yuk/shared";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import { configureApi, getConfig, getMe } from "./api.js";
 import { markStale } from "./appUpdate.js";
+import { forgetPushToken } from "./notify.js";
 import { readCache, writeCache } from "./cache.js";
 import { loadToken, saveToken } from "./storage.js";
 
@@ -50,6 +51,7 @@ export function SessionProvider({ children }) {
     live.token = null;
     setState({ status: "out", me: null, error: typeof reason === "string" ? reason : null });
     writeCache("me", null);
+    forgetPushToken();
     await saveToken(null);
   }, []);
 
@@ -72,7 +74,9 @@ export function SessionProvider({ children }) {
     const cached = readCache("me");
     if (cached?.chatId) setState({ status: "in", me: cached, error: null });
     try {
-      setState({ status: "in", me: await getMe(), error: null });
+      const me = await getMe();
+      if (live.token !== token) return; // javob kelguncha hisobdan chiqildi
+      setState({ status: "in", me, error: null });
     } catch (error) {
       // 401 — onAuthLost allaqachon «out» qildi; 403 — onBlocked «blocked» qildi
       if (error.code === "auth" || error.code === "blocked") return;
@@ -126,6 +130,20 @@ export function SessionProvider({ children }) {
     setMe(me);
     return me;
   }, [setMe]);
+
+  // Ilovaga qaytganda (masalan, Telegram'da obuna to'lab kelganda) hisob holati yangilanadi — obuna, pauza, filtr
+  // eskirib qolmasin. Ko'pi bilan daqiqada bir marta
+  const meAt = useRef(0);
+  const signedIn = state.status === "in";
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next !== "active" || Date.now() - meAt.current < 60_000) return;
+      meAt.current = Date.now();
+      refreshMe().catch(() => {});
+    });
+    return () => sub.remove();
+  }, [signedIn, refreshMe]);
 
   const value = useMemo(
     () => ({

@@ -29,6 +29,7 @@ export function NewLoadsProvider({ children }) {
   const [count, setCount] = useState(0);
   const seen = useRef(undefined); // undefined — xotiradan hali o'qilmagan, null — hech qachon ko'rilmagan
 
+  const seenAt = useRef(0); // lenta oxirgi marta qachon «ko'rildi» dedi (markSeen)
   const remember = useCallback(
     (id) => {
       seen.current = id;
@@ -39,6 +40,8 @@ export function NewLoadsProvider({ children }) {
 
   const poll = useCallback(async () => {
     try {
+    // «📋 Yuklar» ochiq turibdi — lenta o'zi har 3 soniyada so'rab, ko'rilgan deb belgilayapti: ikkinchi so'rov ortiqcha
+    if (Date.now() - seenAt.current < 15_000) return;
       if (seen.current === undefined) {
         const stored = Number(await loadValue(key));
         seen.current = stored > 0 ? stored : null;
@@ -79,6 +82,7 @@ export function NewLoadsProvider({ children }) {
     (items) => {
       const top = topId(items ?? []);
       if (top > (seen.current ?? 0)) remember(top);
+      seenAt.current = Date.now();
       setCount(0);
     },
     [remember],
