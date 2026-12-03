@@ -39,6 +39,18 @@ export default function AppLayout() {
         />
         <Stack.Screen name="sozlamalar" />
         <Stack.Screen
+          name="taklif"
+          options={{
+            headerShown: true,
+            title: "Do'stlarni taklif qilish",
+            headerLeft: () => <MenuButton />,
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+            headerShadowVisible: false,
+          }}
+        />
+        <Stack.Screen
           name="haqida"
           options={{
             headerShown: true,

@@ -152,6 +152,8 @@ export const removeDevice = (id) => request("DELETE", `/pub/me/devices/${encodeU
 export const checkMembership = () => request("POST", "/pub/me/membership", { retry: false });
 
 export const getMe = () => request("GET", "/pub/me");
+// Do'stlarni taklif qilish: havola, hisob, mukofot shartlari (taklif.js)
+export const getInvite = () => request("GET", "/pub/me/invite");
 // Pauza ikkita, bir-biridan alohida (Azimjon, 2026-11-25: «Ajrat!»): setActive — bot Telegram'ga yuboradimi;
 // setAppActive — ilova lentasi va telefon bildirishnomalari (pastdagi «⏸ Pauza» tugmasi)
 export const setActive = (active) => request("PATCH", "/pub/me", { body: { active } });

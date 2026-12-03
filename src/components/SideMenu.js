@@ -24,6 +24,7 @@ export const useSideMenu = () => useContext(MenuContext);
 function sectionOf(pathname) {
   if (pathname.startsWith("/sozlamalar")) return "sozlamalar";
   if (pathname.startsWith("/haqida")) return "haqida";
+  if (pathname.startsWith("/taklif")) return "taklif";
   if (pathname.startsWith("/elon")) return "elon";
   return "asosiy";
 }
@@ -78,6 +79,8 @@ function MenuPanel({ progress, close }) {
 
   const loads = { id: "asosiy", icon: shipper ? "🚚" : "📋", label: shipper ? "Bo'sh mashinalar" : "Yuklar", href: "/", badge: badgeText(count) };
   const post = { id: "elon", icon: "📝", label: "E'lon berish", href: "/elon" };
+  // Do'stlarni taklif qilish: havola va Pro mukofoti (taklif.js; 2026-12-03)
+  const invite = { id: "taklif", icon: "🎁", label: "Do'stlarni taklif qilish", href: "/taklif" };
   const bottom = [
     { id: "sozlamalar", icon: "⚙️", label: "Sozlamalar", href: "/sozlamalar" },
     { id: "haqida", icon: "ℹ️", label: "Dastur haqida", href: "/haqida" },
@@ -124,6 +127,7 @@ function MenuPanel({ progress, close }) {
         <View style={styles.items}>
           <MenuItem item={loads} on={current === loads.id} onPress={() => go(loads.href, loads.id)} />
           <MenuItem item={post} on={current === post.id} onPress={() => go(post.href, post.id)} />
+          <MenuItem item={invite} on={current === invite.id} onPress={() => go(invite.href, invite.id)} />
           <Pressable role="button" onPress={openBot} style={({ pressed }) => [styles.item, pressed && styles.pressed]}>
             <Image source={BOT_ICON} style={styles.botIcon} accessibilityIgnoresInvertColors />
             <Text style={styles.itemText}>Botni ochish</Text>
