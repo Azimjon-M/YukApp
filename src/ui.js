@@ -49,7 +49,7 @@ export function Spinner({ label }) {
   );
 }
 
-// Bir nechtadan bittasini tanlash: [{ id, label }], value, onChange(id)
+// Bir nechtadan bittasini tanlash: [{ id, label, badge? }], value, onChange(id)
 export function Segmented({ options, value, onChange, disabled = false }) {
   return (
     <View style={styles.segmented} role="tablist">
@@ -63,11 +63,20 @@ export function Segmented({ options, value, onChange, disabled = false }) {
             aria-disabled={disabled}
             disabled={disabled}
             onPress={() => onChange(option.id)}
-            style={[styles.segment, on && styles.segmentOn]}
+            style={[styles.segment, on && styles.segmentOn, option.locked && styles.segmentLocked]}
           >
-            <Text style={[styles.segmentText, on && styles.segmentTextOn]} numberOfLines={1}>
-              {option.label}
-            </Text>
+            <View style={styles.segmentInner}>
+              <Text style={[styles.segmentText, on && styles.segmentTextOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                {option.label}
+              </Text>
+              {option.badge ? (
+                <View style={[styles.segBadge, on && styles.segBadgeOn]}>
+                  <Text style={[styles.segBadgeText, on && styles.segBadgeTextOn]} numberOfLines={1}>
+                    {option.badge}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
@@ -150,10 +159,16 @@ export const styles = themed(() =>
   spinner: { padding: space.xl, alignItems: "center", gap: space.md },
   hint: { fontSize: 14, lineHeight: 19, color: colors.hint },
   segmented: { flexDirection: "row", backgroundColor: colors.line, borderRadius: 10, padding: 2 },
-  segment: { flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 8, alignItems: "center" },
+  segment: { flex: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: colors.card },
-  segmentText: { fontSize: 14, color: colors.text },
+  segmentLocked: { opacity: 0.65 },
+  segmentInner: { flexDirection: "row", alignItems: "center", gap: 4, maxWidth: "100%" },
+  segmentText: { fontSize: 13.5, color: colors.text, flexShrink: 1 },
   segmentTextOn: { fontWeight: "700", color: colors.accent },
+  segBadge: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 8, backgroundColor: colors.bg },
+  segBadgeOn: { backgroundColor: colors.soft },
+  segBadgeText: { fontSize: 11, fontWeight: "700", color: colors.accent },
+  segBadgeTextOn: { color: colors.accent },
   chip: {
     paddingVertical: 9,
     paddingHorizontal: 14,

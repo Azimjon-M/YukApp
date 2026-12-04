@@ -134,6 +134,13 @@ const query = (params) =>
 
 // Kirishsiz: bot nomi, yo'nalish doirasi (scope), a'zo bo'lish kerak bo'lgan kanal/guruhlar (required)
 export const getConfig = () => request("GET", "/pub/config", { token: null });
+// Obuna narxlari (oylik va haftalik), muddat va yordamchi agent (@YukExperti)
+export const getPlans = () => request("GET", "/pub/plans");
+// Eski serverda /pub/plans hali bo'lmasa (404) — bosh sahifadan jonli narxlarni o'qish uchun
+export async function getLandingHtml() {
+  const res = await settings.fetch(`${settings.baseUrl}/`, { headers: { accept: "text/html" } });
+  return res.ok ? res.text() : null;
+}
 // Ilovaning eng so'nggi versiyasi: { android: { version, versionCode, size, url } | null } (appUpdate.js)
 export const getAppRelease = () => request("GET", "/pub/app", { token: null, retry: false });
 
@@ -233,11 +240,49 @@ export const getRoute = (params = {}) => request("GET", `/pub/me/route?${query(p
 // "*" = istalgan joy → yangilangan me
 export const saveRoute = (from, to) => request("PUT", "/pub/me/route", { body: { from, to } });
 
-// «📌 Mening guruhlarim» uchun tanlasa bo'ladigan guruhlar → { sources: [{ name, title, perDay, closed, locked, mine }],
-// chosen, max, pro } (eng faoli birinchi; oddiy foydalanuvchiga yopiq guruhlar kelmaydi)
+// «📌 Qaysi guruh va kanallardan?» uchun tanlasa bo'ladigan guruhlar → { sources: [{ name, title, perDay, members, closed, locked, own }],
+// chosen, max, plan, pro, hasAccount, hiddenClosed } (eng faoli birinchi)
 export const getFeedSources = () => request("GET", "/pub/me/feed-sources");
+// Guruh/kanal rasmi (404 bo'lsa ilova bosh harfni ko'rsatadi)
+export const sourceAvatarUrl = (name) => `${settings.baseUrl}/pub/avatar/source/${encodeURIComponent(name)}`;
+// «➕ Guruh qo'shish»: foydalanuvchi o'zi qo'shgan guruhlar ro'yxati va yangi havola yuborish
+export const getMySources = () => request("GET", "/pub/me/sources");
+export const addMySource = (link) => request("POST", "/pub/me/sources", { body: { link }, retry: false });
+// «📡 Telegram akkaunt bog'lash»: o'z Telegram akkauntlari, kirish bosqichlari va Auto scan
+export const MY_TG = {
+  get: () => request("GET", "/pub/me/tg-accounts"),
+  start: (name, phone) => request("POST", "/pub/me/tg-accounts/login", { body: { name: name || null, phone }, retry: false }),
+  startQr: (name) => request("POST", "/pub/me/tg-accounts/login", { body: { name: name || null, qr: true }, retry: false }),
+  code: (id, code) => request("POST", `/pub/me/tg-accounts/login/${encodeURIComponent(id)}/code`, { body: { code }, retry: false }),
+  resend: (id) => request("POST", `/pub/me/tg-accounts/login/${encodeURIComponent(id)}/resend`, { retry: false }),
+  password: (id, password) => request("POST", `/pub/me/tg-accounts/login/${encodeURIComponent(id)}/password`, { body: { password }, retry: false }),
+  cancel: (id) => request("DELETE", `/pub/me/tg-accounts/login/${encodeURIComponent(id)}`, { retry: false }),
+  scan: (name) => request("POST", `/pub/me/tg-accounts/${encodeURIComponent(name)}/scan`, { retry: false }),
+  desktopLink: () => request("POST", "/pub/me/tg-accounts/desktop-link", { retry: false }),
+};
 // Sozlamalarni saqlash (botdagi «💾 Saqlash» bilan bir qoida) → yangilangan me. 400 { error, field }
 export const saveProfile = (profile, role) => request("PUT", "/pub/me/profile", { body: { profile, role } });
 
 // Bildirishnoma uchun telefon tokeni (FCM). Server tomoni hali yo'q bo'lsa 404 — ilova indamaydi (notify.js)
 export const savePushToken = (token) => request("POST", "/pub/me/push", { body: { token, platform: "android" }, retry: false });
+export const removePushToken = (token = null) => request("DELETE", "/pub/me/push", { body: token ? { token } : {}, retry: false });
+
+// Ilova ichidagi shaxsiy chatlar (Telegramdan tashqari, @username qidiruv orqali)
+export const searchChatUsers = (q) => request("GET", `/pub/me/chats/search?${query({ q })}`, { retry: false });
+// options: { retry: false } — o'zi takrorlanadigan (har necha soniyada) so'rovlarga: ichkarida qayta urinish kerak emas
+export const getDirectChats = (options) => request("GET", "/pub/me/chats", options);
+export const getDirectChat = (peerId, after = 0, options) =>
+  request("GET", `/pub/me/chats/${encodeURIComponent(peerId)}${after ? `?after=${after}` : ""}`, options);
+export const sendDirectMessage = (peerId, text) =>
+  request("POST", `/pub/me/chats/${encodeURIComponent(peerId)}`, { body: { text }, retry: false });
+export function chatVoiceUpload(peerId, durationMs) {
+  return {
+    url: `${settings.baseUrl}/pub/me/chats/${encodeURIComponent(peerId)}/voice`,
+    headers: { ...authHeaders(), accept: "application/json", "content-type": "audio/aac", "x-duration-ms": String(Math.round(durationMs)) },
+  };
+}
+export const chatVoiceSource = (id) => ({ uri: `${settings.baseUrl}/pub/me/chats/audio/${id}`, headers: authHeaders() });
+export const chatAvatarSource = (peerId) => ({
+  uri: `${settings.baseUrl}/pub/me/chats/avatar/${encodeURIComponent(peerId)}`,
+  headers: authHeaders(),
+});

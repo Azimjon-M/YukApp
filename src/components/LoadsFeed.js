@@ -1,5 +1,5 @@
-// Lenta: yuklar (haydovchiga) yoki bo'sh mashinalar (yuk beruvchiga), eng yangisi tepada — faqat so'nggi 10 daqiqadagilar,
-// eskisi o'zi yo'qoladi. Hammasi «🎛 Filtr» bo'yicha (server view=mine; «Hammasi» kerak bo'lsa — Filtrda hamma guruh/mashina/joy).
+// Lenta: yuklar (haydovchiga) yoki bo'sh mashinalar (yuk beruvchiga), eng yangisi tepada — so'nggi 24 soat,
+// keshda eslab qolinadi (uzilishsiz). Hammasi «🎛 Filtr» bo'yicha (server view=mine).
 // Tepadagi filtr qatori qotib turadi (ro'yxat bilan aylanmaydi). Ekran ochiq turganda har 3 soniyada yangilanadi;
 // yangi kelgan e'lon tepadan siljib, biroz yonib chiqadi. Filtr tanlanmagan bo'lsa — «🎛 Filtr» bo'limiga o'tkaziladi.
 // Haydovchiga e'lonlar /pub/feed dan — bot yuboradigan asl e'lonlarning o'zi (Azimjon, 2026-11-24: «foydalanuvchilarga bu kerak»).
@@ -14,6 +14,7 @@ import { feedLabel } from "@yuk/shared";
 import { appOn, getFeed, getTrucks } from "../api.js";
 import { JoinWall } from "./JoinWall.js";
 import { readCache, writeCache } from "../cache.js";
+import { FEED_HOURS, FEED_MINUTES, feedPollMinutes, mergeFeed, pruneFeed } from "../feedCache.js";
 import { useNewLoads } from "../newLoads.js";
 import { useSession } from "../session.js";
 import { colors, radius, space, themed } from "../theme.js";
@@ -23,8 +24,7 @@ import { toast } from "../toast.js";
 import { addUnseen, dropUnseen, jumpTarget, unseenText } from "../unseenJump.js";
 import { LoadCard, TruckCard } from "./LoadCard.js";
 
-const WINDOW_MS = 10 * 60_000; // ro'yxatda faqat so'nggi 10 daqiqa
-const LIMIT = 200;
+const LIMIT = 400;
 const REFRESH_MS = 3_000;
 const AT_TOP = 80; // shundan yuqorida — «tepada»: yangisi o'zi ko'rinadi (ro'yxat tepaga suriladi)
 const SHOW_AT = 300; // shundan pastga tushsa — «↑» tugmasi chiqadi
@@ -38,12 +38,12 @@ const FOLLOW = { minIndexForVisible: 0, autoscrollToTopThreshold: AT_TOP };
 const KEEP = { minIndexForVisible: 0 };
 
 const KINDS = {
-  // Haydovchiga — botdagidek asl e'lonlar (/pub/feed, AI'siz, hammasi); yuk beruvchiga — bo'sh mashinalar (server 1 soatdan kam bermaydi)
-  yuk: { fetch: (options) => getFeed({ minutes: 10, limit: LIMIT }, options), Card: LoadCard, many: "e'lon" },
-  mashina: { fetch: (options) => getTrucks({ view: "mine", hours: 1, limit: LIMIT }, options), Card: TruckCard, many: "bo'sh mashina" },
+  // Haydovchiga — botdagidek asl e'lonlar (/pub/feed, 24 soatgacha); yuk beruvchiga — bo'sh mashinalar
+  yuk: { fetch: (minutes, options) => getFeed({ minutes, limit: LIMIT }, options), Card: LoadCard, many: "e'lon" },
+  mashina: { fetch: (_minutes, options) => getTrucks({ view: "mine", hours: FEED_HOURS, limit: LIMIT }, options), Card: TruckCard, many: "bo'sh mashina" },
 };
 
-// Kesh: boshqa sahifaga o'tib qaytganda, ilovani yopib ochganda, rejim almashganda va pauzada ham oxirgi 10 daqiqalik
+// Kesh: boshqa sahifaga o'tib qaytganda, ilovani yopib ochganda, uzilishda va pauzada ham oxirgi 24 soatlik
 // e'lonlar darhol, joyidan ko'rinadi (Azimjon, 2026-11-25). Xotirada (tez) + faylda (ilova yopilsa ham)
 const memory = new Map(); // kalit → { profileKey, items }
 function cachedFeed(key, profileKey) {
@@ -75,11 +75,6 @@ function rememberFeed(key, profileKey, items) {
   if (!saveTimer) saveTimer = setTimeout(saveFeeds, SAVE_MS);
 }
 
-const timeOf = (item) => item.post?.postedAt ?? item.createdAt ?? 0;
-// Eng tepada — eng oxirgi KELGANI (id o'sib boradi). E'lon vaqti bo'yicha tartibda kech yetib kelgan e'lon 2-3-o'ringa
-// tushib qolardi va animatsiya «tepadagidan pastdagisida» ko'rinardi (Azimjon, 2026-11-25)
-const fresh10 = (items, now) => items.filter((item) => now - timeOf(item) <= WINDOW_MS).sort((a, b) => Number(b.id) - Number(a.id));
-
 // Har 3 soniyada server ro'yxatni yangi obyektlar bilan beradi. O'zgarmagan e'lonning eski obyekti qaytariladi — kartasi
 // qayta chizilmaydi (LoadCard memo); hech narsa o'zgarmagan bo'lsa ro'yxatning o'zi qaytadi — ekran umuman qayta chizilmaydi
 const signs = new WeakMap(); // e'lon obyekti → matn izi (har 3 soniyada qayta hisoblanmasin)
@@ -103,8 +98,8 @@ function reuse(prev, next) {
   });
   return same ? prev : out;
 }
-const SILENT_WAIT_MS = 25_000; // jim so'rov shuncha javob bermasa — yangisi yuboriladi
-const SILENT_FAILS = 3; // jim yangilash ketma-ket shuncha marta o'tmasa — tepada xato qatori (bir martalik uzilish ko'rsatilmaydi)
+const SILENT_WAIT_MS = 12_000; // jim so'rov shuncha javob bermasa — yangisi yuboriladi
+const SILENT_FAILS = 5; // jim yangilash ketma-ket shuncha marta o'tmasa — tepada xato qatori (qisqa uzilishda bezovta qilmaydi)
 
 // Yangi kelgan kartochka: tepadan yengil siljib, xiralikdan ochilib chiqadi va 1.5 soniya ko'k hoshiya bilan yonadi.
 // Bildirishnomadan ochilgan e'lon (isTarget): 2.5 soniya yashil hoshiya, keyin asta o'chadi.
@@ -145,7 +140,7 @@ function Appear({ id, isNew, isTarget, children }) {
 const Row = memo(function Row({ item, isNew, isTarget, Card }) {
   return (
     <Appear id={item.id} isNew={isNew} isTarget={isTarget}>
-      <Card item={item} />
+      <Card item={item} isTarget={isTarget} />
     </Appear>
   );
 });
@@ -167,19 +162,18 @@ export function LoadsFeed() {
 
   const cacheKey = `feed_${me.chatId}_${kind}`;
   const [state, setState] = useState(() => {
-    const items = fresh10(cachedFeed(cacheKey, profileKey) ?? [], Date.now());
+    const items = pruneFeed(cachedFeed(cacheKey, profileKey) ?? [], Date.now());
     // Keshdagi hammasi eskirgan bo'lsa — «e'lon yo'q» emas, javob kelguncha aylanma belgi (yolg'on «bo'sh» miltillamasin)
     return { items, fresh: NONE, loading: !items.length, refreshing: false, error: null, profileKey };
   });
   const request = useRef(0); // eng oxirgi so'rov raqami: eski javob yangisini bosib ketmasin
-  // Sekin internetda javob 3 soniyadan kech kelsa, keyingi jim so'rov uni «eskirgan» qilib tashlardi va lenta umuman
-  // yangilanmay qolardi. Endi jim so'rov oldingisi tugaguncha kutadi
+  // Sekin internetda javob kech kelsa, keyingi jim so'rov uni «eskirgan» qilib tashlamasin
   const flying = useRef(0); // ketayotgan so'rov boshlangan vaqt (0 — yo'q)
   const fails = useRef(0); // ketma-ket o'tmagan jim so'rovlar
   const focused = useRef(false);
   // ko'rilgan id'lar (animatsiya faqat yangisiga): keshdagilar — ko'rilgan; null = birinchi yuklash (animatsiyasiz)
   const known = useRef(null);
-  const lastIds = useRef("");
+  const fullSynced = useRef(false); // joriy filtr uchun 24 soatlik to'liq sinxron bo'ldimi
   const lastOk = useRef(0); // oxirgi muvaffaqiyatli yangilanish vaqti (fondan qaytganini shundan bilamiz)
   const opening = useRef(false); // bildirishnomadan e'lon ochilyapti — yangi kelganlar animatsiyasiz
 
@@ -217,7 +211,8 @@ export function LoadsFeed() {
       // jim yangilashda holat o'zgarmaydi — ekran bekorga qayta chizilmasin
       if (mode !== "silent") setState((s) => ({ ...s, loading: mode === "full" || s.loading, refreshing: mode === "refresh", error: mode === "full" ? null : s.error }));
       try {
-        const data = await k.fetch(mode === "silent" ? { retry: false } : undefined);
+        const fetchMinutes = mode === "silent" ? feedPollMinutes(lastOk.current, fullSynced.current) : FEED_MINUTES;
+        const data = await k.fetch(fetchMinutes, mode === "silent" ? { retry: false, timeout: 10_000 } : undefined);
         if (id !== request.current) return;
         fails.current = 0;
         // Majburiy kanal/guruhdan chiqqan — e'lonlar to'xtaydi, sababi va «a'zo bo'ling» (JoinWall)
@@ -230,21 +225,23 @@ export function LoadsFeed() {
         setBlocked(null);
         // Ilova pauzasi boshqa telefonda o'zgargan bo'lsa — holat yangilanadi (server lentada active = ilova pauzasi)
         if (typeof data.active === "boolean" && data.active === paused) refreshMe().catch(() => {});
-        // Pauzada server bo'sh ro'yxat beradi — oxirgi 10 daqiqalik e'lonlar ekranda qoladi (yangisi qo'shilmaydi)
+        // Pauzada server bo'sh ro'yxat beradi — keshdagi 24 soatlik e'lonlar ekranda qoladi (yangisi qo'shilmaydi)
         if (data.active === false) {
           lastOk.current = Date.now();
-          setState((s) => ({ ...s, items: fresh10(s.items, Date.now()), loading: false, refreshing: false, error: null }));
+          setState((s) => {
+            const items = pruneFeed(s.items, Date.now());
+            itemsRef.current = items;
+            if (items !== s.items) rememberFeed(cacheKey, profileKey, items);
+            return { ...s, items, loading: false, refreshing: false, error: null };
+          });
           return;
         }
-        const items = reuse(itemsRef.current, fresh10(data.items, Date.now()));
-        const ids = items.map((item) => item.id).join(",");
-        if (ids !== lastIds.current) {
-          lastIds.current = ids;
-          rememberFeed(cacheKey, profileKey, items);
-        }
+        if (fetchMinutes >= FEED_MINUTES) fullSynced.current = true;
+        const prev = itemsRef.current;
+        const items = reuse(prev, mergeFeed(prev, data.items ?? [], Date.now()));
+        if (items !== prev) rememberFeed(cacheKey, profileKey, items);
         // Oldin ko'rilmagan id'lar — yangi (animatsiya); birinchi yuklashda hech biri yangi emas
         const seen = known.current;
-        const prev = itemsRef.current;
         const added = seen ? items.filter((item) => !seen.has(item.id)).map((item) => item.id) : [];
         known.current = new Set(items.map((item) => item.id));
         // Ko'p e'lon birdan (fondan qaytdi, uzilishdan keyin, bildirishnomadan kirdi) — animatsiyasiz, darhol joyida
@@ -273,12 +270,11 @@ export function LoadsFeed() {
         if (focused.current) markSeen(data.items);
       } catch (error) {
         if (id !== request.current) return;
-        // Jim yangilashda xato bo'lsa — eski ro'yxat qoladi (10 daqiqadan eskisi baribir yo'qoladi), tepada qator
+        // Uzilish / jim yangilashda xato bo'lsa — keshdagi 24 soatlik ro'yxat saqlanib qoladi
         const show = mode !== "silent" || ++fails.current >= SILENT_FAILS;
         setState((s) => {
-          const items = fresh10(s.items, Date.now());
+          const items = pruneFeed(s.items, Date.now());
           itemsRef.current = items;
-          // Ko'rsatadigan e'lon qolmagan bo'lsa — «e'lon yo'q» emas, xatoning o'zi («Qayta urinish» bilan)
           return { ...s, items, loading: false, refreshing: false, error: show || !items.length ? error : s.error };
         });
       } finally {
@@ -292,7 +288,8 @@ export function LoadsFeed() {
   useEffect(() => {
     if (idle || state.profileKey === profileKey) return;
     known.current = null;
-    lastIds.current = "";
+    fullSynced.current = false;
+    lastOk.current = 0;
     itemsRef.current = [];
     setUnseen(NONE);
     jumped.current = false;
@@ -315,11 +312,10 @@ export function LoadsFeed() {
         return blur;
       }
       if (idle) return blur;
-      // Qaytganda (boshqa sahifadan yoki fondan): eskirgan (10 daqiqadan o'tgan) e'lonlar DARHOL olinadi — javobni kutib
-      // eski ro'yxat ko'rinib turmaydi; hammasi eskirgan bo'lsa — aylanma belgi, keyin yangilari animatsiyasiz chiqadi
+      // Qaytganda (boshqa sahifadan yoki fondan): 24 soatdan eskirgan e'lonlar olinadi va yangilari so'raladi
       const back = () => {
         setState((s) => {
-          const items = fresh10(s.items, Date.now());
+          const items = pruneFeed(s.items, Date.now());
           if (items.length === s.items.length) return s;
           itemsRef.current = items;
           return { ...s, items, fresh: NONE, loading: s.loading || !items.length };
@@ -416,7 +412,7 @@ export function LoadsFeed() {
     const timer = setTimeout(() => {
       setState((s) => {
         if (s.items.some((one) => String(one.id) === openPost.id)) return s;
-        const items = fresh10([item, ...s.items], Date.now());
+        const items = mergeFeed(s.items, [item], Date.now());
         known.current = new Set([...(known.current ?? []), ...items.map((one) => one.id)]); // ko'k «yangi» animatsiyasiz
         itemsRef.current = items;
         return { ...s, items, fresh: NONE, loading: false };
@@ -450,7 +446,7 @@ export function LoadsFeed() {
       const left = 15_000 - (Date.now() - openPost.at);
       const timer = setTimeout(() => {
         clearOpenPost();
-        toast("Bu e'lon endi lentada yo'q (10 daqiqadan eski)");
+        toast("Bu e'lon endi lentada yo'q (24 soatdan eski)");
       }, Math.max(left, 0));
       return () => clearTimeout(timer);
     }
@@ -546,7 +542,7 @@ export function LoadsFeed() {
             </Notice>
           ) : paused ? null : (
             <Notice title="Hozircha yangi e'lon yo'q">
-              So'nggi 10 daqiqada filtringizga mos {k.many} chiqmadi. Yangilari shu yerda o'zi paydo bo'ladi.
+              So'nggi 24 soatda filtringizga mos {k.many} chiqmadi. Yangilari shu yerda o'zi paydo bo'ladi.
             </Notice>
           )
         }
@@ -610,12 +606,12 @@ function JumpButton({ visible, count, onPress }) {
   );
 }
 
-const Gap = () => <View style={{ height: space.md }} />;
+const Gap = () => <View style={{ height: space.sm }} />;
 
 const styles = themed(() =>
   StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: space.md, paddingBottom: space.xl },
+  list: { paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: space.xl },
   pad: { padding: space.md, gap: space.md },
   // Qotib turadigan tepa qism: pastida soya — aylantirilgan e'lonlar ostidan o'tayotgani ko'rinadi, qorishib ketmaydi
   top: {

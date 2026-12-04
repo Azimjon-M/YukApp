@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Modal, Platform, StyleSheet, Text, View } from "react-native";
 import { afterAsk, afterNever, afterSkip, askKind, parseSaved } from "../notifyAsk.js";
-import { batteryLimited, enable, freeBattery, permission } from "../notify.js";
+import { batteryLimited, freeBattery, isNotifyEnabled, permission, setNotifyEnabled } from "../notify.js";
 import { loadValue, saveValue } from "../storage.js";
 import { colors, radius, space, themed } from "../theme.js";
 import { Button } from "../ui.js";
@@ -19,7 +19,8 @@ const STEPS = {
       again: "Hozir yangi e'lonlar haqida telefoningizga xabar kelmayapti. Yoqib qo'yasizmi? Istamasangiz — bemalol, ilova baribir ishlayveradi.",
     },
     yes: "🔔 Yoqish",
-    run: enable,
+    // setNotifyEnabled: Sozlamalardan o'chirilgan bo'lsa ham belgi «yoqilgan» ga qaytadi va telefon tokeni yuboriladi
+    run: () => setNotifyEnabled(true),
   },
   battery: {
     key: "yuk_battery_ask",
@@ -45,7 +46,7 @@ export function NotifyPrompt() {
     const notifySaved = parseSaved(await loadValue(STEPS.notify.key));
     const notifyKind = askKind(p.granted, notifySaved, now);
     if (notifyKind) return setAsk({ step: "notify", kind: notifyKind, saved: notifySaved });
-    if (p.granted) {
+    if (p.granted && (await isNotifyEnabled())) {
       const limited = await batteryLimited();
       const batterySaved = parseSaved(await loadValue(STEPS.battery.key));
       const batteryKind = askKind(!limited, batterySaved, now);

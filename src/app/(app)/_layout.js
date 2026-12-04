@@ -1,6 +1,6 @@
 // Kirgan foydalanuvchi qismi: yon menyu (☰) + bo'limlar. Har bo'lim — o'z pastki paneli (tabs) bilan:
 //   (asosiy)    → 📋 Yuklar / 🚚 Bo'sh mashinalar · 🎛 Filtr · ⏸ Pauza («🔴 yangi yuklar» belgisi — newLoads.js)
-//   sozlamalar  → «E'lon sozlamalari» · «Hisob sozlamalari»
+//   sozlamalar  → «Bildirishnoma» · «Hisob sozlamalari»
 //   elon        → 📝 E'lon berish (chat, yuk beruvchi)
 //   haqida      → Dastur haqida (muallif, qo'llab-quvvatlash)
 // Bildirishnoma: token serverga, bosilganda Yuklar / qo'ng'iroq (notify.js), ruxsat so'rash oynasi (NotifyPrompt).
@@ -8,6 +8,7 @@
 import { Stack } from "expo-router";
 import { NotifyPrompt } from "../../components/NotifyPrompt.js";
 import { MenuButton, SideMenuProvider } from "../../components/SideMenu.js";
+import { DirectChatsProvider } from "../../directChatsContext.js";
 import { NewLoadsProvider } from "../../newLoads.js";
 import { useNotifications } from "../../notify.js";
 import { colors } from "../../theme.js";
@@ -15,6 +16,7 @@ import { colors } from "../../theme.js";
 export default function AppLayout() {
   useNotifications(true);
   return (
+    <DirectChatsProvider>
     <NewLoadsProvider>
     <SideMenuProvider>
       <Stack
@@ -37,7 +39,63 @@ export default function AppLayout() {
             headerShadowVisible: true, // sarlavha chat xabarlaridan ajralib tursin (ikkalasi bir rangda edi)
           }}
         />
+        <Stack.Screen
+          name="chatlar"
+          options={{
+            headerShown: true,
+            title: "Chatlar",
+            headerLeft: () => <MenuButton />,
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+            headerShadowVisible: true,
+          }}
+        />
+        <Stack.Screen
+          name="chat/[id]"
+          options={{
+            headerShown: true,
+            headerBackButtonDisplayMode: "minimal",
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+            headerShadowVisible: true,
+          }}
+        />
         <Stack.Screen name="sozlamalar" />
+        <Stack.Screen
+          name="guruh-qoshish"
+          options={{
+            headerShown: true,
+            title: "Guruh qo'shish",
+            headerLeft: () => <MenuButton />,
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+          }}
+        />
+        <Stack.Screen
+          name="tg-akkaunt"
+          options={{
+            headerShown: true,
+            title: "Telegram akkaunt bog'lash",
+            headerLeft: () => <MenuButton />,
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+          }}
+        />
+        <Stack.Screen
+          name="obuna"
+          options={{
+            headerShown: true,
+            title: "Obuna olish",
+            headerLeft: () => <MenuButton />,
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+          }}
+        />
         <Stack.Screen
           name="taklif"
           options={{
@@ -54,5 +112,6 @@ export default function AppLayout() {
       <NotifyPrompt />
     </SideMenuProvider>
     </NewLoadsProvider>
+    </DirectChatsProvider>
   );
 }

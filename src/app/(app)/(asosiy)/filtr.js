@@ -5,7 +5,7 @@
 // «💾 Saqlash» → PUT /pub/me/profile (bot ham darhol shu bo'yicha yuboradi) → «📋 Yuklar» ga qaytadi.
 // Faqat haydovchi uchun (yuk beruvchida bu tab yashirin).
 import { useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { REGIONS, TRUCK_FILTERS } from "@yuk/shared";
 import { saveProfile } from "../../../api.js";
@@ -19,8 +19,10 @@ import {
   filterFromProfile,
   profileFromFilter,
   setMode,
+  sourcesMax,
+  takesAll,
+  usesGroups,
   toggleAllRegions,
-  toggleAllSources,
   toggleAllTrucks,
   toggleRegion,
   toggleSource,
@@ -61,6 +63,7 @@ export default function FilterScreen() {
   const first = !profile; // hali hech qachon saqlanmagan — «Saqlash» doim yoqiq
   const [tried, setTried] = useState(false); // «Saqlash» bosildi — endi xatolar ko'rinadi (tanlangan zahoti yo'qoladi)
   const errors = tried ? filterErrors(form) : {};
+  const all = takesAll(form); // «📣 hamma xabarlar» — filtr bo'limlari ko'rinmaydi
   const scroll = useRef(null);
   const blockY = useRef({});
 
@@ -70,12 +73,19 @@ export default function FilterScreen() {
     else setForm(result.form);
   };
 
+  // Rejim almashganda guruhlar yangi chegaradan ko'p bo'lsa — boshidagilari qoladi (aytib qo'yiladi)
+  const pickMode = (mode) => {
+    const next = setMode(form, mode, me.plan);
+    if (next.sources.length < form.sources.length) toast(`Bu rejimda ko'pi bilan ${next.sources.length} ta guruh — qolganlari olib tashlandi`);
+    setForm(next);
+  };
+
   async function save() {
     const result = profileFromFilter(form, profile);
     if (result.error) {
       setTried(true);
       toast(result.error);
-      const key = result.errors?.trucks ? "trucks" : result.errors?.regions ? "regions" : null;
+      const key = result.errors?.groups ? "groups" : result.errors?.trucks ? "trucks" : result.errors?.regions ? "regions" : null;
       if (key) scroll.current?.scrollTo({ y: Math.max(0, (blockY.current[key] ?? 0) - space.md), animated: true });
       return;
     }
@@ -116,16 +126,49 @@ export default function FilterScreen() {
             title="📌 Faqat tanlangan guruhlar"
             sub="Faqat siz belgilagan guruh va kanallardan"
             on={form.mode === "guruhlarim"}
-            onPress={() => setForm(setMode(form, "guruhlarim"))}
+            onPress={() => setForm(setMode(form, "guruhlarim", me.plan))}
           />
+          <CheckRow
+            radio
+            title="📣 Tanlangan guruhlardagi hamma xabarlar"
+            sub={`Guruhda nima yozilsa — hammasi keladi (yuk bo'lmasa ham). Ko'pi bilan ${sourcesMax(me.plan, "guruh_hammasi")} ta guruh`}
+            on={form.mode === "guruh_hammasi"}
+            onPress={() => pickMode("guruh_hammasi")}
+          />
+          <Pressable
+            role="link"
+            onPress={() => router.push("/guruh-qoshish")}
+            hitSlop={6}
+            style={({ pressed }) => [styles.addLink, pressed && styles.pressed]}
+          >
+            <Text style={styles.addLinkText}>➕ Guruh qo'shish ›</Text>
+          </Pressable>
         </Block>
 
-        {form.mode === "guruhlarim" ? (
-          <Block icon="📌" title="Guruhlar">
-            <GroupPicker form={form} max={me.maxSources ?? null} onToggle={pickSource} onToggleAll={(names) => setForm(toggleAllSources(form, names, me.plan))} />
+        {usesGroups(form) ? (
+          <Block
+            icon={all ? "📣" : "📌"}
+            title="Qaysi guruh va kanallardan?"
+            hint={
+              all
+                ? "Belgilagan guruhlaringizda nima yozilsa — hammasi ilovaga va botga keladi: yuk e'loni bo'lmasa ham. Ro'yxatda yo'q guruhni «➕ Guruh qo'shish» orqali qo'shing."
+                : "Belgilaganlaringizdagi yuk e'lonlari ilovaga va botga darhol, saralanmasdan keladi. Ro'yxatda yo'q guruhni «➕ Guruh qo'shish» orqali qo'shing."
+            }
+            error={errors.groups}
+            onLayout={(e) => (blockY.current.groups = e.nativeEvent.layout.y)}
+          >
+            <GroupPicker
+              form={form}
+              max={sourcesMax(me.plan, form.mode)}
+              onToggle={pickSource}
+              onPageChange={() => scroll.current?.scrollTo({ y: Math.max(0, (blockY.current.groups ?? 0) - space.md), animated: true })}
+            />
           </Block>
         ) : null}
 
+        {all ? <Hint>Bu rejimda mashina va joy bo'yicha filtr yo'q — tanlangan guruhlardagi hamma xabar keladi.</Hint> : null}
+
+        {all ? null : (
         <Block icon="🚚" title="Mashinangiz qaysi?" hint="Kamida bittasini tanlang." error={errors.trucks} onLayout={(e) => (blockY.current.trucks = e.nativeEvent.layout.y)}>
           <View style={styles.chips}>
             <Chip label="Hammasi" on={allTrucks(form)} onPress={() => setForm(toggleAllTrucks(form))} />
@@ -134,7 +177,9 @@ export default function FilterScreen() {
             ))}
           </View>
         </Block>
+        )}
 
+        {all ? null : (
         <Block
           icon="📍"
           title="Yuk qayerdan ketsin?"
@@ -149,6 +194,7 @@ export default function FilterScreen() {
             ))}
           </View>
         </Block>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -169,6 +215,9 @@ const styles = themed(() =>
   blockError: { borderColor: colors.error },
   blockTitle: { fontSize: 17, fontWeight: "800", color: colors.text },
   errorText: { fontSize: 14, fontWeight: "600", color: colors.error },
+  addLink: { alignSelf: "flex-start", paddingVertical: 4, paddingHorizontal: 2 },
+  addLinkText: { fontSize: 15, fontWeight: "600", color: colors.accent },
+  pressed: { opacity: 0.7 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: 4 },
   footer: {
     paddingHorizontal: space.md,

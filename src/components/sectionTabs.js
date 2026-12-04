@@ -15,6 +15,7 @@ export const tabIcon = (emoji) =>
 export const TAB_BAR_HEIGHT = 68;
 export const sectionTabOptions = (insets = { bottom: 0 }) => ({
   headerLeft: () => <MenuButton />,
+  headerLeftContainerStyle: { paddingLeft: 8, justifyContent: "center" },
   headerTintColor: colors.text,
   tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.line, height: TAB_BAR_HEIGHT + insets.bottom, paddingBottom: insets.bottom },
   // iOS'dagidek: faol tab — orqasida yumshoq shaffof, qirrasiz box; nofaollar ham tiniq turadi

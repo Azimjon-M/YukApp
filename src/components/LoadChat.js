@@ -23,7 +23,6 @@ import {
   View,
 } from "react-native";
 import {
-  RecordingPresets,
   getRecordingPermissionsAsync,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
@@ -40,23 +39,11 @@ import { useSession } from "../session.js";
 import { toast } from "../toast.js";
 import { colors, radius, space, themed } from "../theme.js";
 import { Button } from "../ui.js";
+import { CANCEL_DX, LOCK_DY, MicIcon, SendIcon, VOICE_MAX_MS, VOICE_MIN_MS, VOICE_OPTIONS, VoiceBubble, clock } from "./ChatUi.js";
 import { JoinOverlay } from "./JoinWall.js";
 
 const POLL_MS = 3_000; // yuborilgan yuk natijasini kutish
 const POLL_FOR_MS = 3 * 60_000;
-const VOICE_MAX_MS = 120_000; // ovoz ko'pi bilan 2 daqiqa
-const VOICE_MIN_MS = 3_000; // Azimjon: «audio jo'natishni minimum 3 sekund»
-const CANCEL_DX = -90; // shuncha chapga sursa — bekor
-const LOCK_DY = -80; // shuncha tepaga sursa — qulf
-// Ovoz: AAC (ADTS) mono 16 kHz — kichik fayl (~4 KB/s), Gemini «audio/aac» ni o'qiydi
-const VOICE_OPTIONS = {
-  ...RecordingPresets.HIGH_QUALITY,
-  extension: ".aac",
-  sampleRate: 16000,
-  numberOfChannels: 1,
-  bitRate: 32000,
-  android: { extension: ".aac", outputFormat: "aac_adts", audioEncoder: "aac", sampleRate: 16000 },
-};
 
 // Tepadagi namuna: nima yozish / nima aytish
 const GUIDE = [
@@ -68,7 +55,6 @@ const GUIDE = [
 ];
 const SAY = "«Andijondan Toshkentga 20 tonna un bor, tent fura kerak, 3 million, ertaga. Telefon 90 123 45 67»";
 
-const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const timeOf = (at) => (at ? new Date(at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "");
 
 // Xotiradagi oxirgi holat (bo'limdan chiqib qaytsa darhol ko'rinadi; server baribir yangilaydi)
@@ -176,6 +162,7 @@ export function LoadChat() {
         setWaitUntil(0);
         return;
       }
+      if (AppState.currentState !== "active") return; // ilova fonda — so'ralmaydi
       getLoadChat(lastId)
         .then((data) => {
           apply({ ...data, intro: null });
@@ -514,24 +501,6 @@ export function LoadChat() {
   );
 }
 
-// Yuborish belgisi — chiziqli uchburchak (➤ harfi har telefonda boshqacha va markazdan qochib turardi)
-function SendIcon() {
-  return <View style={styles.sendTri} pointerEvents="none" />;
-}
-
-// Telegram'dagidek oq mikrofon belgisi (chiziqlardan chiziladi — emoji 🎤 rangli va har telefonda boshqacha):
-// kapsula, uning ostida «U» ushlagich, oyoqcha va taglik
-function MicIcon() {
-  return (
-    <View style={styles.mic} pointerEvents="none">
-      <View style={styles.micHead} />
-      <View style={styles.micCup} />
-      <View style={styles.micStem} />
-      <View style={styles.micBase} />
-    </View>
-  );
-}
-
 // Tepadagi namuna (yopib-ochsa bo'ladi): nima yozish va nima aytish
 function Guide({ open, onToggle }) {
   return (
@@ -601,7 +570,7 @@ const Bubble = memo(function Bubble({ item, onPhone, onEdit, onConfirm, onCancel
   }
   return (
     <View style={[styles.bubble, mine ? styles.me : styles.bot]}>
-      {item.audio ? <Voice item={item} mine={mine} onPlay={onPlay} playback={playback} /> : null}
+      {item.audio ? <VoiceBubble item={item} mine={mine} onPlay={onPlay} playback={playback} /> : null}
       {item.audio && item.transcript ? <Text style={[styles.transcript, mine && styles.meSoft]}>«{item.transcript}»</Text> : null}
       {item.text ? (
         <Text style={[styles.text, mine && styles.meText]} selectable>
@@ -641,37 +610,6 @@ const Bubble = memo(function Bubble({ item, onPhone, onEdit, onConfirm, onCancel
     </View>
   );
 });
-
-// Ovozli xabar: ▶️/⏸, chiziq (qancha eshitildi), vaqt
-function Voice({ item, mine, onPlay, playback }) {
-  const total = (playback?.duration ? playback.duration * 1000 : 0) || item.durationMs || 0;
-  const at = playback ? playback.currentTime * 1000 : 0;
-  const part = total ? Math.min(at / total, 1) : 0;
-  const isPlaying = Boolean(playback?.playing);
-  return (
-    <View style={styles.voice}>
-      <Pressable
-        role="button"
-        aria-label={isPlaying ? "To'xtatish" : "Eshitish"}
-        onPress={() => !item.pending && onPlay?.(item)}
-        style={[styles.playBtn, mine && styles.playBtnMine]}
-        hitSlop={8}
-      >
-        {playback?.isBuffering && !isPlaying ? (
-          <ActivityIndicator size="small" color={mine ? colors.accent : colors.accentText} />
-        ) : (
-          <Text style={[styles.playIcon, mine && styles.playIconMine]}>{isPlaying ? "❚❚" : "▶"}</Text>
-        )}
-      </Pressable>
-      <View style={styles.voiceRight}>
-        <View style={[styles.voiceTrack, mine && styles.voiceTrackMine]}>
-          <View style={[styles.voiceFill, mine && styles.voiceFillMine, { width: `${Math.round(part * 100)}%` }]} />
-        </View>
-        <Text style={[styles.voiceTime, mine && styles.meSoft]}>{clock(playback && at > 0 ? at : total)}</Text>
-      </View>
-    </View>
-  );
-}
 
 const styles = themed(() =>
   StyleSheet.create({
@@ -743,17 +681,6 @@ const styles = themed(() =>
     phoneChips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     phoneChip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 16, backgroundColor: colors.soft },
     phoneChipText: { fontSize: 13, color: colors.accent, fontWeight: "600" },
-    voice: { flexDirection: "row", alignItems: "center", gap: space.sm, minWidth: 200 },
-    playBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-    playBtnMine: { backgroundColor: "#fff" },
-    playIcon: { color: colors.accentText, fontSize: 15, fontWeight: "800" },
-    playIconMine: { color: colors.accent },
-    voiceRight: { flex: 1, gap: 4 },
-    voiceTrack: { height: 4, borderRadius: 2, backgroundColor: colors.line, overflow: "hidden" },
-    voiceTrackMine: { backgroundColor: "rgba(255,255,255,0.35)" },
-    voiceFill: { height: "100%", backgroundColor: colors.accent },
-    voiceFillMine: { backgroundColor: "#fff" },
-    voiceTime: { fontSize: 12, color: colors.hint },
     quota: { fontSize: 12, color: colors.hint, textAlign: "center", paddingVertical: 2 },
     bar: {
       flexDirection: "row",
@@ -781,34 +708,7 @@ const styles = themed(() =>
     },
     roundBtn: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
     micActive: { backgroundColor: colors.error },
-    mic: { width: 22, height: 26, alignItems: "center" },
-    micHead: { width: 10, height: 15, borderRadius: 5, backgroundColor: "#fff" },
-    micCup: {
-      position: "absolute",
-      top: 7,
-      width: 18,
-      height: 12,
-      borderWidth: 2.2,
-      borderTopWidth: 0,
-      borderColor: "#fff",
-      borderBottomLeftRadius: 9,
-      borderBottomRightRadius: 9,
-    },
-    micStem: { position: "absolute", top: 19, width: 2.2, height: 4, backgroundColor: "#fff" },
-    micBase: { position: "absolute", top: 22.5, width: 9, height: 2.2, borderRadius: 1.1, backgroundColor: "#fff" },
     off: { opacity: 0.4 },
-    // uchburchak: o'ngga qaragan; optik markaz uchun biroz o'ngga suriladi
-    sendTri: {
-      width: 0,
-      height: 0,
-      marginLeft: 4,
-      borderTopWidth: 9,
-      borderBottomWidth: 9,
-      borderLeftWidth: 16,
-      borderTopColor: "transparent",
-      borderBottomColor: "transparent",
-      borderLeftColor: "#fff",
-    },
     pressed: { opacity: 0.6 },
     recBox: { flex: 1, minHeight: 48, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, borderRadius: 24, backgroundColor: colors.bg },
     recTrash: { fontSize: 20 },

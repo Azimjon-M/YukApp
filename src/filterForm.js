@@ -4,9 +4,14 @@
 //   «tanlamasam ham ishlamoqda… validatsiya kerak»), «✓ Hammasi» bilan hammasini birdan. Serverga hammasi tanlangani
 //   bo'sh ro'yxat bo'lib boradi (bo'sh = hammasi, joyi yozilmagan e'lonlar ham) — bot va eski profillar shu ma'noda.
 // Qoidalar @yuk/shared feed.js da (bot va server ham shu bilan tekshiradi).
-import { FEED_SOURCES_MAX, PLANS, sourcesLimitText, REGION_IDS, TRUCK_FILTER_IDS, choiceMode, emptyProfile, feedOf, sanitizeFeed } from "@yuk/shared";
+import { FEED_MODES, FEED_SOURCES_MAX, PLANS, sourcesLimitText, REGION_IDS, TRUCK_FILTER_IDS, choiceMode, emptyProfile, feedOf, sanitizeFeed } from "@yuk/shared";
 
 export const PICK_ONE = "Iltimos, kamida 1 ta tanlang";
+export const PICK_GROUP = "Kamida bitta guruh yoki kanalni tanlang";
+// «📣 Tanlangan guruhlardagi hamma xabarlar» (2026-12-04): o'sha guruhlarda nima yozilsa — hammasi; mashina va joy filtri yo'q,
+// guruhlar soni kichik (Free 3, Pro 10, Max 20)
+export const takesAll = (form) => FEED_MODES[form.mode]?.all === true;
+export const usesGroups = (form) => FEED_MODES[form.mode]?.groups === true;
 
 // Profil → forma. Eski «🎯 Saralangan» rejim tanlovda yo'q — «Hamma guruhlar» deb ko'rsatiladi (bot ham shunday).
 // Saqlangan profilda bo'sh ro'yxat = hammasi (hammasi belgilangan ko'rinadi); profil hali yo'q — hech narsa belgilanmagan,
@@ -31,6 +36,7 @@ export const toggleAllRegions = (form) => ({ ...form, regions: allRegions(form) 
 // Qaysi bo'limda hech narsa tanlanmagan: { trucks?: PICK_ONE, regions?: PICK_ONE } (bo'sh — hammasi joyida)
 export function filterErrors(form) {
   const errors = {};
+  if (takesAll(form)) return form.sources.length ? errors : { groups: PICK_GROUP }; // filtr yo'q, lekin guruh shart
   if (!form.trucks.length) errors.trucks = PICK_ONE;
   if (!form.regions.length) errors.regions = PICK_ONE;
   return errors;
@@ -41,18 +47,26 @@ const sameKey = (a, b) => a.toLowerCase() === b.toLowerCase();
 
 export const toggleTruck = (form, id) => ({ ...form, trucks: toggled(form.trucks, id) });
 export const toggleRegion = (form, id) => ({ ...form, regions: toggled(form.regions, id) });
-export const setMode = (form, mode) => ({ ...form, mode });
+// Rejim almashdi. Yangi rejimning guruhlar chegarasi kichik bo'lsa (hamma xabarlar) — ro'yxatning boshidagilari qoladi
+export function setMode(form, mode, plan = null) {
+  const max = sourcesMax(plan, mode);
+  return { ...form, mode, sources: FEED_MODES[mode]?.groups ? form.sources.slice(0, max) : form.sources };
+}
 
 export const hasSource = (form, name) => form.sources.some((n) => sameKey(n, name));
 
 // Obuna bo'yicha nechta guruh tanlash mumkin (2026-11-27: Free 30, Pro 100, Max 300 — @yuk/shared roles.js); noma'lum — eng kattasi
-export const sourcesMax = (plan) => PLANS[plan]?.maxSources ?? FEED_SOURCES_MAX;
+// «📣 hamma xabarlar» rejimida — Free 3, Pro 10, Max 20
+export function sourcesMax(plan, mode = null) {
+  if (FEED_MODES[mode]?.all) return (PLANS[plan] ?? PLANS.max).maxAllSources;
+  return PLANS[plan]?.maxSources ?? FEED_SOURCES_MAX;
+}
 
 // Guruhni belgilash / olib tashlash → { form } yoki { error }. plan — me.plan (free | pro | max)
 export function toggleSource(form, name, plan = null) {
   if (hasSource(form, name)) return { form: { ...form, sources: form.sources.filter((n) => !sameKey(n, name)) } };
-  const max = sourcesMax(plan);
-  if (form.sources.length >= max) return { error: PLANS[plan] ? sourcesLimitText(plan) : `Ko'pi bilan ${max} ta guruh tanlash mumkin` };
+  const max = sourcesMax(plan, form.mode);
+  if (form.sources.length >= max) return { error: PLANS[plan] ? sourcesLimitText(plan, form.mode) : `Ko'pi bilan ${max} ta guruh tanlash mumkin` };
   return { form: { ...form, sources: [...form.sources, name] } };
 }
 
@@ -61,7 +75,7 @@ export function toggleAllSources(form, names, plan = null) {
   const all = names.length > 0 && names.every((name) => hasSource(form, name));
   if (all) return { ...form, sources: form.sources.filter((n) => !names.some((name) => sameKey(n, name))) };
   const extra = names.filter((name) => !hasSource(form, name));
-  return { ...form, sources: [...form.sources, ...extra].slice(0, sourcesMax(plan)) };
+  return { ...form, sources: [...form.sources, ...extra].slice(0, sourcesMax(plan, form.mode)) };
 }
 
 // Forma → serverga yuboriladigan profil: { profile, note? } yoki { error, errors } (errors — filterErrors).
@@ -69,7 +83,7 @@ export function toggleAllSources(form, names, plan = null) {
 // Bot qoidasi: «📌 Tanlangan guruhlar» da birorta guruh belgilanmasa — «🌐 Hamma guruhlar» deb saqlanadi
 export function profileFromFilter(form, profile) {
   const errors = filterErrors(form);
-  if (Object.keys(errors).length) return { error: PICK_ONE, errors };
+  if (Object.keys(errors).length) return { error: errors.groups ?? PICK_ONE, errors };
   let mode = form.mode;
   let note = null;
   if (mode === "guruhlarim" && form.sources.length === 0) {
@@ -79,8 +93,8 @@ export function profileFromFilter(form, profile) {
   const result = sanitizeFeed({
     mode,
     sources: form.sources,
-    regions: allRegions(form) ? [] : form.regions,
-    trucks: allTrucks(form) ? [] : form.trucks,
+    regions: allRegions(form) || takesAll(form) ? [] : form.regions,
+    trucks: allTrucks(form) || takesAll(form) ? [] : form.trucks,
   });
   if (result.error) return { error: result.error };
   const base = profile ?? emptyProfile();
@@ -91,5 +105,7 @@ export function profileFromFilter(form, profile) {
 export function filterChanged(form, profile) {
   const a = filterFromProfile(profile);
   const same = (x, y) => x.length === y.length && x.every((v) => y.some((w) => sameKey(v, w)));
-  return a.mode !== form.mode || !same(a.trucks, form.trucks) || !same(a.regions, form.regions) || !same(a.sources, form.sources);
+  // «hamma xabarlar» rejimida mashina va joy ishlatilmaydi — ulardagi farq o'zgarish emas
+  const filters = takesAll(form) || (same(a.trucks, form.trucks) && same(a.regions, form.regions));
+  return a.mode !== form.mode || !filters || !same(a.sources, form.sources);
 }

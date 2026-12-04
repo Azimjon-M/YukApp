@@ -1,4 +1,4 @@
-// Sozlamalar bo'limi. Pastda: «E'lon sozlamalari» (bot yuborishi, transport, yo'nalish) · «Hisob sozlamalari».
+// Sozlamalar bo'limi. Pastda: «Bildirishnoma» · «Hisob» · «Bog'lanish» · «Haqida» (oxirgi ikkisi 2026-12-03 gacha yon menyuda edi).
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { sectionTabOptions, tabIcon } from "../../../components/sectionTabs.js";
@@ -13,8 +13,9 @@ export default function SettingsTabs() {
         return { ...base, tabBarItemStyle: { ...base.tabBarItemStyle, marginHorizontal: 3 }, tabBarLabelStyle: { ...base.tabBarLabelStyle, fontSize: 11 } };
       }}
     >
-      <Tabs.Screen name="index" options={{ title: "E'lon sozlamalari", tabBarLabel: "E'lon", tabBarIcon: tabIcon("📢") }} />
+      <Tabs.Screen name="index" options={{ title: "Bildirishnoma", tabBarLabel: "Bildirishnoma", tabBarIcon: tabIcon("🔔") }} />
       <Tabs.Screen name="hisob" options={{ title: "Hisob sozlamalari", tabBarLabel: "Hisob", tabBarIcon: tabIcon("👤") }} />
+      <Tabs.Screen name="boglanish" options={{ title: "Bog'lanish", tabBarLabel: "Bog'lanish", tabBarIcon: tabIcon("📞") }} />
       <Tabs.Screen name="haqida" options={{ title: "Dastur haqida", tabBarLabel: "Haqida", tabBarIcon: tabIcon("ℹ️") }} />
     </Tabs>
   );

@@ -102,3 +102,21 @@ test("guruh limiti obunaga qarab (2026-11-27): Free 30, Pro 100; «hammasini tan
   assert.equal(toggleAllSources({ ...form, sources: [] }, names, "pro").sources.length, 100);
   assert.deepEqual([sourcesMax("free"), sourcesMax("max"), sourcesMax(undefined)], [30, 300, 300]);
 });
+
+test("«📣 hamma xabarlar» rejimi: guruh shart, filtr yo'q, chegara Free 3 / Pro 10 / Max 20", async () => {
+  const { filterErrors, filterFromProfile, profileFromFilter, setMode, sourcesMax, takesAll, toggleSource, filterChanged, PICK_GROUP } = await import("../src/filterForm.js");
+  assert.deepEqual(["free", "pro", "max"].map((plan) => sourcesMax(plan, "guruh_hammasi")), [3, 10, 20]);
+  assert.equal(sourcesMax("free", "guruhlarim"), 30);
+  let form = { mode: "guruhlarim", sources: ["@aaaa1", "@bbbb2", "@cccc3", "@dddd4"], regions: [], trucks: [] };
+  form = setMode(form, "guruh_hammasi", "free");
+  assert.equal(takesAll(form), true);
+  assert.deepEqual(form.sources, ["@aaaa1", "@bbbb2", "@cccc3"], "Free: boshidagi 3 tasi qoladi");
+  assert.match(toggleSource(form, "@eeee5", "free").error, /3 ta guruh/);
+  assert.deepEqual(filterErrors(form), {}, "mashina va joy tanlanmagan bo'lsa ham xato emas");
+  assert.deepEqual(filterErrors({ ...form, sources: [] }), { groups: PICK_GROUP });
+  assert.equal(profileFromFilter({ ...form, sources: [] }, null).error, PICK_GROUP);
+  const saved = profileFromFilter({ ...form, regions: ["toshkent_sh"] }, null).profile;
+  assert.deepEqual(saved.feed, { mode: "guruh_hammasi", sources: ["@aaaa1", "@bbbb2", "@cccc3"] });
+  assert.equal(filterFromProfile(saved).mode, "guruh_hammasi");
+  assert.equal(filterChanged({ ...filterFromProfile(saved), trucks: ["fura"] }, saved), false, "filtr farqi bu rejimda o'zgarish emas");
+});

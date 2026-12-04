@@ -1,11 +1,14 @@
-// Sozlamalar → «👤 Hisob sozlamalari»: kim kirgan, obuna, telefon; qurilmalar (ko'pi bilan 2 ta), hisobdan chiqish, o'chirish.
+// Sozlamalar → «👤 Hisob sozlamalari»: kim kirgan, obuna, telefon; qurilmalar (ko'pi bilan 2 ta) va hisobdan chiqish.
+// Hisobni butunlay o'chirish ilovada yo'q — faqat botdagi Mini App sozlamalaridan qilinadi.
 import { useCallback, useEffect, useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import Constants from "expo-constants";
-import { PLANS, formatContactPhone } from "@yuk/shared";
-import { API_URL, PROD_API_URL, deleteMe, getDevices, removeDevice, signOut } from "../../../api.js";
+import { formatContactPhone } from "@yuk/shared";
+import { API_URL, PROD_API_URL, getDevices, removeDevice, signOut } from "../../../api.js";
 import { deviceWhen } from "../../../components/AuthParts.js";
 import { Row, Section, settingsStyles, usePullRefresh, useRunner } from "../../../components/settingsUi.js";
+import { planStatus } from "../../../plans.js";
 import { useSession } from "../../../session.js";
 import { colors, space, themed } from "../../../theme.js";
 import { Button, Hint } from "../../../ui.js";
@@ -50,19 +53,7 @@ export default function AccountSettingsScreen() {
       { text: "Chiqarish", style: "destructive", onPress: () => run(`device:${device.id}`, async () => setDevices(await removeDevice(device.id))) },
     ]);
 
-  const askDelete = () =>
-    Alert.alert(
-      "Hisobni o'chirasizmi?",
-      "Rolingiz, sozlamalaringiz va raqamingiz o'chadi, bot sizga hech narsa yubormaydi. Keyin qaytsangiz — boshidan ro'yxatdan o'tasiz.",
-      [
-        { text: "Bekor qilish", style: "cancel" },
-        { text: "O'chirish", style: "destructive", onPress: () => run("delete", async () => {
-          await deleteMe();
-          await leave();
-          Alert.alert("✅ Hisobingiz o'chirildi", "Endi sizga hech narsa yuborilmaydi.");
-        }) },
-      ],
-    );
+  const sub = planStatus(me);
 
   return (
     <ScrollView
@@ -73,8 +64,23 @@ export default function AccountSettingsScreen() {
       <Section title="👤 Hisob">
         <Text style={styles.name}>{me.name || "Ismsiz"}</Text>
         {me.username ? <Hint>@{me.username}</Hint> : null}
-        <Row icon="⭐" label="Obuna" value={PLANS[me.plan]?.name ?? me.plan} />
         <Row icon="📱" label="Telefon" value={me.phone ? formatContactPhone(me.phone) : "ulashilmagan (botda /raqam)"} />
+      </Section>
+
+      <Section title="⭐ Obuna">
+        <View style={styles.planHead}>
+          <Text style={styles.planName}>{sub.typeLabel}</Text>
+          <View style={[styles.planBadge, sub.paid && styles.planBadgePaid]}>
+            <Text style={[styles.planBadgeText, sub.paid && styles.planBadgeTextPaid]}>
+              {sub.unlimited ? "∞ Cheksiz" : `${sub.periodShort} · ${sub.remainingShort}`}
+            </Text>
+          </View>
+        </View>
+        <Row icon="📌" label="Obuna turi" value={sub.typeLabel} />
+        <Row icon="🗓️" label="Muddat turi" value={sub.periodLabel} />
+        <Row icon="⏳" label="Qolgan muddat" value={sub.remainingShort} />
+        {!sub.unlimited ? <Row icon="📅" label="Tugash sanasi" value={sub.untilText} /> : null}
+        <Button title="⭐ Tariflar va obunani yangilash" kind="secondary" onPress={() => router.navigate("/obuna")} />
       </Section>
 
       <Section title={`📱 Qurilmalar (ko'pi bilan ${devices?.max ?? 2} ta)`}>
@@ -106,10 +112,7 @@ export default function AccountSettingsScreen() {
         <Hint>Bir hisob ko'pi bilan {devices?.max ?? 2} ta qurilmada ochiladi. Yana kirilsa — bittasini chiqarish so'raladi.</Hint>
       </Section>
 
-      <Section title="⚙️ Boshqa">
-        <Button title="🚪 Hisobdan chiqish" kind="secondary" onPress={askSignOut} busy={busy === "signout"} disabled={busy != null} />
-        <Button title="🗑 Hisobni o'chirish" kind="danger" onPress={askDelete} busy={busy === "delete"} disabled={busy != null} />
-      </Section>
+      <Button title="🚪 Hisobdan chiqish" kind="secondary" onPress={askSignOut} busy={busy === "signout"} disabled={busy != null} />
 
       <Hint style={settingsStyles.footer}>
         Yuk Ekspert {Constants.expoConfig?.version ?? ""} · @{botUsername}
@@ -122,6 +125,12 @@ export default function AccountSettingsScreen() {
 const styles = themed(() =>
   StyleSheet.create({
   name: { fontSize: 20, fontWeight: "800", color: colors.text },
+  planHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  planName: { fontSize: 18, fontWeight: "800", color: colors.text },
+  planBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line },
+  planBadgePaid: { backgroundColor: colors.soft, borderColor: colors.accent },
+  planBadgeText: { fontSize: 12.5, fontWeight: "700", color: colors.hint },
+  planBadgeTextPaid: { color: colors.accent },
   device: { flexDirection: "row", alignItems: "center", gap: space.md },
   deviceInfo: { flex: 1, gap: 2 },
   deviceButton: { paddingHorizontal: space.md },

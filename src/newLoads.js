@@ -5,6 +5,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { appOn, getFeed, getTrucks } from "./api.js";
+import { FEED_HOURS, FEED_MINUTES } from "./feedCache.js";
 import { useSession } from "./session.js";
 import { loadValue, saveValue } from "./storage.js";
 
@@ -28,8 +29,8 @@ export function NewLoadsProvider({ children }) {
   const key = kind === "yuk" ? "yuk_seen_feed" : `yuk_seen_${kind}`; // feed — e'lon id (eski yuk_seen_yuk — yuk id edi)
   const [count, setCount] = useState(0);
   const seen = useRef(undefined); // undefined — xotiradan hali o'qilmagan, null — hech qachon ko'rilmagan
-
   const seenAt = useRef(0); // lenta oxirgi marta qachon «ko'rildi» dedi (markSeen)
+
   const remember = useCallback(
     (id) => {
       seen.current = id;
@@ -39,14 +40,14 @@ export function NewLoadsProvider({ children }) {
   );
 
   const poll = useCallback(async () => {
-    try {
     // «📋 Yuklar» ochiq turibdi — lenta o'zi har 3 soniyada so'rab, ko'rilgan deb belgilayapti: ikkinchi so'rov ortiqcha
     if (Date.now() - seenAt.current < 15_000) return;
+    try {
       if (seen.current === undefined) {
         const stored = Number(await loadValue(key));
         seen.current = stored > 0 ? stored : null;
       }
-      const data = await (kind === "yuk" ? getFeed({ minutes: 10, limit: PEEK }) : getTrucks({ view: "mine", hours: 24, limit: PEEK }));
+      const data = await (kind === "yuk" ? getFeed({ minutes: FEED_MINUTES, limit: PEEK }) : getTrucks({ view: "mine", hours: FEED_HOURS, limit: PEEK }));
       const top = topId(data.items);
       // Birinchi marta — eski yuklar «yangi» deb sanalmaydi
       if (seen.current == null) {
@@ -81,8 +82,8 @@ export function NewLoadsProvider({ children }) {
   const markSeen = useCallback(
     (items) => {
       const top = topId(items ?? []);
-      if (top > (seen.current ?? 0)) remember(top);
       seenAt.current = Date.now();
+      if (top > (seen.current ?? 0)) remember(top);
       setCount(0);
     },
     [remember],

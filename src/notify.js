@@ -9,11 +9,15 @@ import Constants from "expo-constants";
 import * as IntentLauncher from "expo-intent-launcher";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
-import { savePushToken } from "./api.js";
+import { removePushToken, savePushToken } from "./api.js";
 import { setOpenPost } from "./openPost.js";
+import { loadValue, saveValue } from "./storage.js";
+
+const NOTIFY_ENABLED_KEY = "yuk_notify_enabled"; // "0" — Sozlamalardan ataylab o'chirilgan; "1"/null — yoqilgan (ruxsat bo'lsa)
 
 const native = Platform.OS === "android";
 export const CHANNEL = "yuklar"; // server FCM xabarida channelId shu bo'lsin
+export const CHAT_CHANNEL = "chat"; // shaxsiy chat bildirishnomalari kanali
 export const CATEGORY = "yuk"; // server categoryId shu bo'lsin (tugmalar)
 const CALL = "call";
 
@@ -30,6 +34,14 @@ export function setup() {
       name: "Yangi yuklar",
       description: "Filtringizga mos yangi e'lonlar",
       // eslint-disable-next-line import/namespace -- enum .types faylidan «export *» bilan keladi, eslint ko'rmaydi
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: "#2481cc",
+    }),
+    Notifications.setNotificationChannelAsync(CHAT_CHANNEL, {
+      name: "Shaxsiy chatlar",
+      description: "Foydalanuvchilardan kelgan xabarlar",
+      // eslint-disable-next-line import/namespace
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#2481cc",
@@ -95,6 +107,29 @@ export async function freeBattery() {
   }
 }
 
+export async function isNotifyEnabled() {
+  return (await loadValue(NOTIFY_ENABLED_KEY)) !== "0";
+}
+
+// Sozlamalardagi bildirishnoma chekboxi: yoqilganda ruxsat so'raladi va FCM token yoziladi;
+// o'chirilganda telefon tokeni ham serverdan, ham Firebase'dan o'chiriladi (telefonga xabar kelmaydi)
+export async function setNotifyEnabled(on) {
+  if (on) {
+    if (!native) return false;
+    const granted = await enable();
+    if (!granted) return false;
+    await saveValue(NOTIFY_ENABLED_KEY, "1");
+    await registerToken();
+    return true;
+  }
+  await saveValue(NOTIFY_ENABLED_KEY, "0");
+  if (!native) return false;
+  const current = await Notifications.getDevicePushTokenAsync().catch(() => null);
+  await removePushToken(current?.data ? String(current.data) : null).catch(() => {});
+  await Notifications.unregisterForNotificationsAsync().catch(() => {});
+  return false;
+}
+
 // Hisobdan chiqildi (o'zi chiqdi yoki boshqa qurilmadan chiqarildi): telefon tokeni bekor qilinadi — bu telefonga
 // eski hisobning e'lonlari kelmasin. Qayta kirganda registerToken yangisini oladi
 export function forgetPushToken() {
@@ -105,6 +140,7 @@ export function forgetPushToken() {
 // Token serverga (har ochilishda — token almashib qolishi mumkin). google-services.json siz yig'ilgan APK da token yo'q — indamaymiz
 export async function registerToken() {
   if (!native) return;
+  if (!(await isNotifyEnabled())) return;
   try {
     await setup();
     const { data } = await Notifications.getDevicePushTokenAsync();
@@ -126,6 +162,14 @@ function handle(response) {
   }
   // «📲 Yuk Ekspert yangilandi» (server push.js releaseMessage) — ilova ochildi, UpdateGate o'zi tekshiradi
   if (data.type === "update") return;
+  // Shaxsiy chat xabari — o'sha foydalanuvchi bilan chatga ochiladi
+  if (data.type === "chat" && data.peerId) {
+    router.navigate({
+      pathname: "/chat/[id]",
+      params: { id: String(data.peerId), name: String(data.name ?? ""), username: String(data.username ?? "") },
+    });
+    return;
+  }
   // lenta shu e'lonni topib, tepaga olib keladi (openPost.js). data.item — e'lonning o'zi: serverni kutmasdan darhol ko'rinadi
   setOpenPost(data.postId, data.item);
   router.navigate("/");
@@ -143,7 +187,10 @@ export function useNotifications(signedIn) {
       })
       .catch(() => {});
     const tap = Notifications.addNotificationResponseReceivedListener(handle);
-    const rotate = Notifications.addPushTokenListener(({ data }) => data && savePushToken(String(data)).catch(() => {}));
+    const rotate = Notifications.addPushTokenListener(({ data }) => {
+      if (!data) return;
+      isNotifyEnabled().then((on) => on && savePushToken(String(data)).catch(() => {}));
+    });
     return () => {
       tap.remove();
       rotate.remove();
