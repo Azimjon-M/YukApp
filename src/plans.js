@@ -30,13 +30,14 @@ export const PLAN_FEATURES = {
     "Ovozli e'lonlar (matnga o'girilgan)",
     "O'z Telegram akkauntingizdagi yopiq guruhlar",
     `${PLANS.pro.maxSources} tagacha guruh tanlash`,
+    "E'lon ~20 soniyada — Free'dan 10 soniya oldin",
     "Yordamchi 24/7: kuniga 20 ta xabar, muammo egasiga yetkaziladi",
   ],
   max: [
     "Pro'dagi hammasi",
     "Hamma yopiq guruhlardagi e'lonlar",
     `${PLANS.max.maxSources} tagacha guruh tanlash`,
-    "E'lon birinchi bo'lib sizga yuboriladi",
+    "E'lon birinchi bo'lib sizda — odatda 10 soniya ichida",
     "Yordamchi navbatsiz: kuniga 50 ta xabar",
   ],
 };
