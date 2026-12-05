@@ -191,10 +191,7 @@ export const getLoadChat = (after = 0) => request("GET", `/pub/me/load-chat${aft
 export const sendLoadText = (text) => request("POST", "/pub/me/load-chat", { body: { text }, retry: false, timeout: 60_000 });
 // Raqam (tayyoridan yoki yozgani); send — shu zahoti yuborish (raqam oynasidagi «✅ Yuborish»)
 export const pickLoadPhone = (phone, send = false) => request("POST", "/pub/me/load-chat/phone", { body: { phone, send }, retry: false });
-// share: "once" — tashqi guruhlarga bir marta, "repeat" — «o'zim to'xtataman» (to'xtatguncha qayta yoziladi); berilmasa — server tanlaydi
-export const confirmLoad = (share = null) => request("POST", "/pub/me/load-chat/send", { body: share ? { share } : {}, retry: false });
-// «⛔ TO'XTATISH — yuk yopildi»: tashqi guruhlarga tarqatish to'xtaydi, yozilgan xabarlar o'chiriladi
-export const stopLoad = (postId) => request("POST", "/pub/me/load-chat/stop", { body: { postId }, retry: false });
+export const confirmLoad = () => request("POST", "/pub/me/load-chat/send", { retry: false });
 export const cancelLoad = () => request("DELETE", "/pub/me/load-chat", { retry: false });
 
 // Ovoz (LoadChat.js fayl yuklaydi — fetch emas, expo-file-system upload) va tinglash: manzil va sarlavhalar shu yerda,
