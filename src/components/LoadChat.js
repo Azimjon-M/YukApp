@@ -34,7 +34,7 @@ import {
 import { File, UploadType } from "expo-file-system";
 import { useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cancelLoad, confirmLoad, getLoadChat, pickLoadPhone, readUpload, sendLoadText, voiceSource, voiceUpload } from "../api.js";
+import { cancelLoad, confirmLoad, getLoadChat, pickLoadPhone, readUpload, sendLoadText, stopLoad, voiceSource, voiceUpload } from "../api.js";
 import { useSession } from "../session.js";
 import { toast } from "../toast.js";
 import { colors, radius, space, themed } from "../theme.js";
@@ -220,7 +220,14 @@ export function LoadChat() {
     setText(value);
     setTimeout(() => inputRef.current?.focus(), 50);
   };
-  const confirm = () => run({ text: "✅ Yuborish" }, () => confirmLoad());
+  // share: null — oddiy «✅ Yuborish»; "once" / "repeat" — tashqi guruhlarga tarqatish yoqilganda yuk egasining tanlovi
+  const confirm = (share = null) =>
+    run({ text: share === "repeat" ? "🔁 O'zim to'xtataman" : share === "once" ? "🔂 1 marta yuborish" : "✅ Yuborish" }, () => confirmLoad(share));
+  // «⛔ TO'XTATISH»: bosilgach tugma o'sha xabardan olinadi (server ham qayta ko'rsatmaydi)
+  const stop = (postId) =>
+    run({ text: "⛔ To'xtatish" }, () => stopLoad(postId)).then((ok) => {
+      if (ok && alive.current) setMessages((list) => list.map((m) => (m.stop === postId ? { ...m, stop: null } : m)));
+    });
   const cancel = () => run({ text: "❌ Bekor qilish" }, () => cancelLoad());
 
   // --- ▶️ Tinglash (bitta umumiy pleer) ---
@@ -372,12 +379,13 @@ export function LoadChat() {
   // Bubble'ga beriladigan amallar o'zgarmas — yozayotganda (har harfda) xabarlar qayta chizilmaydi
   const actions = useRef({});
   useEffect(() => {
-    actions.current = { onPhone: sendWithPhone, onEdit: editText, onConfirm: confirm, onCancel: cancel, onPlay: togglePlay };
+    actions.current = { onPhone: sendWithPhone, onEdit: editText, onConfirm: confirm, onCancel: cancel, onPlay: togglePlay, onStop: stop };
   });
   const [act] = useState(() => ({
     onPhone: (value) => actions.current.onPhone?.(value),
     onEdit: (value) => actions.current.onEdit?.(value),
-    onConfirm: () => actions.current.onConfirm?.(),
+    onConfirm: (share) => actions.current.onConfirm?.(share),
+    onStop: (postId) => actions.current.onStop?.(postId),
     onCancel: () => actions.current.onCancel?.(),
     onPlay: (item) => actions.current.onPlay?.(item),
   }));
@@ -558,7 +566,7 @@ function PhoneAsk({ phones, onSend, onCancel, busy }) {
   );
 }
 
-const Bubble = memo(function Bubble({ item, onPhone, onEdit, onConfirm, onCancel, busy, onPlay, playback }) {
+const Bubble = memo(function Bubble({ item, onPhone, onEdit, onConfirm, onCancel, onStop, busy, onPlay, playback }) {
   const mine = item.from === "me";
   if (item.typing) {
     return (
@@ -598,10 +606,23 @@ const Bubble = memo(function Bubble({ item, onPhone, onEdit, onConfirm, onCancel
       ) : null}
       {item.active && item.stage === "confirm" ? (
         <View style={styles.actions}>
-          <Button title="✅ Yuborish" onPress={onConfirm} disabled={busy} />
+          {item.share ? (
+            <>
+              {/* Tashqi guruhlarga tarqatish yoqilgan: bir marta yoki yuk egasi to'xtatguncha (Azimjon, 2026-12-05) */}
+              <Button title="🔂 1 marta yuborish" onPress={() => onConfirm("once")} disabled={busy} />
+              <Button title="🔁 O'zim to'xtataman" onPress={() => onConfirm("repeat")} disabled={busy} />
+            </>
+          ) : (
+            <Button title="✅ Yuborish" onPress={() => onConfirm(null)} disabled={busy} />
+          )}
           {item.editText ? <Button title="✏️ Tahrirlash" kind="secondary" onPress={() => onEdit?.(item.editText)} disabled={busy} /> : null}
           <Button title="❌ E'lonni bekor qilish" kind="secondary" onPress={onCancel} disabled={busy} />
         </View>
+      ) : null}
+      {item.stop ? (
+        <Pressable role="button" onPress={() => onStop?.(item.stop)} disabled={busy} style={({ pressed }) => [styles.stopBtn, (busy || pressed) && styles.pressed]}>
+          <Text style={styles.stopBtnText}>⛔ TO'XTATISH — yuk yopildi</Text>
+        </Pressable>
       ) : null}
       {item.active && item.stage === "phone" ? <PhoneAsk phones={item.phones} onSend={onPhone} onCancel={onCancel} busy={busy} /> : null}
       {item.id !== "intro" ? (
@@ -665,6 +686,9 @@ const styles = themed(() =>
     cardHead: { fontWeight: "700" },
     cardLine: { fontSize: 14, lineHeight: 20, color: colors.text },
     actions: { gap: space.sm },
+    // «⛔ TO'XTATISH» — katta qizil tugma (yuk yopilganda bosiladi)
+    stopBtn: { marginTop: space.sm, backgroundColor: colors.error, borderRadius: 12, minHeight: 52, alignItems: "center", justifyContent: "center", paddingHorizontal: space.md },
+    stopBtnText: { color: "#fff", fontSize: 17, fontWeight: "800" },
     quote: { gap: space.sm, borderLeftWidth: 3, borderLeftColor: colors.accent, paddingLeft: space.sm },
     quoteText: { fontSize: 14, lineHeight: 20, color: colors.text, fontStyle: "italic" },
     phoneInput: {
