@@ -180,8 +180,6 @@ export const setAppActive = (appActive) => request("PATCH", "/pub/me", { body: {
 export const appOn = (me) => Boolean(me?.appActive ?? me?.active);
 // Hisobdan chiqish serverda: rol va sozlamalar yashiriladi, bot yubormaydi (qayta kirib rol tanlasa — tiklanadi)
 export const signOut = () => request("POST", "/pub/me/logout");
-// Hisobni o'chirish (botdagi /ochirish → «Hammasini o'chirish» bilan bir xil)
-export const deleteMe = () => request("DELETE", "/pub/me");
 
 // «📝 E'lon berish» chati (server loadChat.js + public.js; suhbat serverda saqlanadi — boshqa telefondan ham ko'rinadi).
 // Xabar: { id, from: "me" | "bot", text, audio, durationMs, transcript?, cards?, stage?, phones?, active, postId?, at }.
