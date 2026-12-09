@@ -709,7 +709,7 @@ const styles = themed(() =>
     phoneChipText: { fontSize: 13, color: colors.accent, fontWeight: "600" },
     quotaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.sm, rowGap: 4, paddingVertical: 6, paddingHorizontal: space.sm },
     quota: { fontSize: 13, color: colors.hint, textAlign: "center" },
-    shareBtn: { paddingVertical: 6, paddingHorizontal: space.md, borderRadius: radius.lg ?? 16, borderWidth: 1, borderColor: colors.accent },
+    shareBtn: { paddingVertical: 6, paddingHorizontal: space.md, borderRadius: 16, borderWidth: 1, borderColor: colors.accent },
     shareBtnText: { fontSize: 15, fontWeight: "700", color: colors.accent },
     bar: {
       flexDirection: "row",
