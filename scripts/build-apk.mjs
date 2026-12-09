@@ -94,6 +94,10 @@ run(
   [
     "assembleRelease",
     `-PreactNativeArchitectures=${ARCHS}`,
+    // Hajm: kod siqiladi (R8), .so kutubxonalar APK ichida siqib saqlanadi — yuklab olinadigan fayl ~2 barobar kichik
+    // (o'rnatishda telefon ularni o'zi ochadi). Rasm resurslarini «shrink» qilinmaydi: RN ularni nomi bilan topadi.
+    "-Pandroid.enableMinifyInReleaseBuilds=true",
+    "-Pexpo.useLegacyPackaging=true",
     "--init-script",
     initScript,
     `--max-workers=${workers}`,
