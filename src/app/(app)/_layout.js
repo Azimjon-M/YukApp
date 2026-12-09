@@ -86,6 +86,16 @@ export default function AppLayout() {
           }}
         />
         <Stack.Screen
+          name="tarqatish"
+          options={{
+            headerShown: true,
+            title: "Tarqatish guruhlari",
+            headerStyle: { backgroundColor: colors.card },
+            headerTintColor: colors.text,
+            headerTitleStyle: { fontWeight: "700" },
+          }}
+        />
+        <Stack.Screen
           name="obuna"
           options={{
             headerShown: true,

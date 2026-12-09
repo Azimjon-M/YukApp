@@ -34,7 +34,8 @@ const settings = {
   onBlocked: () => {},
   appVersion: null, // o'rnatilgan versionCode — har so'rovda X-App-Version (appUpdate.js, majburiy yangilash)
   deviceName: null, // «Galaxy A52» — X-Device-Name: server qurilmalar ro'yxatida ko'rsatadi (ko'pi bilan 2 ta qurilma)
-  onUpdate: () => {}, // server 426 «update»: ilova eski
+  onUpdate: () => {}, // server 426 «update»: ilova eski (24 soat tugagan)
+  onUpdateHint: () => {}, // server X-App-Update: yangi versiya chiqdi (24 soat o'tish davri)
   fetch: (...args) => globalThis.fetch(...args),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
@@ -108,6 +109,8 @@ async function requestOnce(method, path, { body, token = settings.getToken(), ti
   } catch {
     json = null;
   }
+  const updateHint = response.headers?.get?.("x-app-update");
+  if (updateHint) settings.onUpdateHint(updateHint);
   // 200 va 202 (kirish hali tasdiqlanmagan) — ikkalasi ham "ok"
   if (response.ok && json) return json;
 
@@ -190,6 +193,11 @@ export const sendLoadText = (text) => request("POST", "/pub/me/load-chat", { bod
 // Raqam (tayyoridan yoki yozgani); send — shu zahoti yuborish (raqam oynasidagi «✅ Yuborish»)
 export const pickLoadPhone = (phone, send = false) => request("POST", "/pub/me/load-chat/phone", { body: { phone, send }, retry: false });
 export const confirmLoad = () => request("POST", "/pub/me/load-chat/send", { retry: false });
+// «📣 Tarqatish guruhlari»: e'lon qaysi guruhlarga ketsin (saqlanadi, keyingi hamma e'lonlarga qo'llanadi) → { share }
+//   targets: null — hammasi | [...] — bizning akkaunt yozadigan guruhlardan; own — «mening nomimdan» roziligi;
+//   ownTargets — o'zi a'zo guruhlardan. Server begona nom va obuna chegarasidan ortig'ini saqlamaydi
+export const getShare = () => request("GET", "/pub/me/share");
+export const saveShare = (prefs) => request("PUT", "/pub/me/share", { body: prefs });
 export const cancelLoad = () => request("DELETE", "/pub/me/load-chat", { retry: false });
 
 // Ovoz (LoadChat.js fayl yuklaydi — fetch emas, expo-file-system upload) va tinglash: manzil va sarlavhalar shu yerda,

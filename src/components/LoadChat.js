@@ -32,9 +32,10 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { File, UploadType } from "expo-file-system";
-import { useFocusEffect } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { cancelLoad, confirmLoad, getLoadChat, pickLoadPhone, readUpload, sendLoadText, voiceSource, voiceUpload } from "../api.js";
+import { cancelLoad, confirmLoad, getLoadChat, getShare, pickLoadPhone, readUpload, sendLoadText, voiceSource, voiceUpload } from "../api.js";
+import { shareLine } from "../shareGroups.js";
 import { useSession } from "../session.js";
 import { toast } from "../toast.js";
 import { colors, radius, space, themed } from "../theme.js";
@@ -130,7 +131,7 @@ export function LoadChat() {
     if (!alive.current || !data) return;
     if (data.member) setBlocked(data.member.ok === false ? (data.member.missing ?? []) : null);
     if (data.intro) setIntro(data.intro);
-    if (data.limit) setQuota({ used: data.used, limit: data.limit });
+    if (data.limit) setQuota({ used: data.used, limit: data.limit, plan: data.plan ?? "free", share: data.share ?? null });
     if (data.messages?.length) {
       setMessages((list) => merge(list, data.messages));
       // yuk yuborildi — natijasini kutamiz
@@ -222,6 +223,20 @@ export function LoadChat() {
   };
   const confirm = () => run({ text: "✅ Yuborish" }, () => confirmLoad());
   const cancel = () => run({ text: "❌ Bekor qilish" }, () => cancelLoad());
+
+  // «Tarqatish guruhlari» sahifasidan qaytganda pastdagi «N ta guruhga» yozuvi yangilanadi
+  useFocusEffect(
+    useCallback(() => {
+      let on = true;
+      getShare().then(
+        ({ share }) => on && share && setQuota((q) => (q ? { ...q, share } : q)),
+        () => {}, // eski server (404) yoki internet yo'q — yozuv avvalgicha qoladi
+      );
+      return () => {
+        on = false;
+      };
+    }, []),
+  );
 
   // --- ▶️ Tinglash (bitta umumiy pleer) ---
   const player = useAudioPlayer(null);
@@ -440,7 +455,18 @@ export function LoadChat() {
           <Text style={styles.pinArrow}>↑</Text>
         </Pressable>
       ) : null}
-      {quota ? <Text style={styles.quota}>24 soatda {quota.used} / {quota.limit} ta yuk</Text> : null}
+      {quota ? (
+        <View style={styles.quotaRow}>
+          <Text style={styles.quota}>
+            24 soatda {quota.used} / {quota.limit} ta yuk
+          </Text>
+          {shareLine(quota.share) ? (
+            <Pressable role="button" onPress={() => router.push("/tarqatish")} hitSlop={8} style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.6 }]}>
+              <Text style={styles.shareBtnText}>{shareLine(quota.share)} ›</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, space.sm) }]}>
         {recording ? (
@@ -681,7 +707,10 @@ const styles = themed(() =>
     phoneChips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     phoneChip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 16, backgroundColor: colors.soft },
     phoneChipText: { fontSize: 13, color: colors.accent, fontWeight: "600" },
-    quota: { fontSize: 12, color: colors.hint, textAlign: "center", paddingVertical: 2 },
+    quotaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.sm, paddingVertical: 2, paddingHorizontal: space.sm },
+    quota: { fontSize: 12, color: colors.hint, textAlign: "center" },
+    shareBtn: { paddingVertical: 2 },
+    shareBtnText: { fontSize: 12, fontWeight: "700", color: colors.accent },
     bar: {
       flexDirection: "row",
       alignItems: "flex-end",
