@@ -164,6 +164,10 @@ export default function ShareGroupsScreen() {
           <Section title="👤 O'z guruhlarim">
             {own.linked ? (
               <>
+                <Hint>
+                  Siz a'zo bo'lgan va shaxsiy guruhlaringizga biz yoza olmasligimiz mumkin — u yerda bizning akkauntimiz yo'q. Shuning uchun bunday
+                  guruhlarga e'lon sizning nomingizdan yoziladi.
+                </Hint>
                 <View style={styles.switchRow}>
                   <View style={styles.switchText}>
                     <Text style={styles.switchTitle}>Mening nomimdan yozilsin</Text>
