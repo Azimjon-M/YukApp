@@ -30,6 +30,8 @@ const OWN = Platform.OS === "android" ? Number(Constants.expoConfig?.android?.ve
 const APK_TYPE = "application/vnd.android.package-archive";
 const GRANT_READ = 1; // Intent.FLAG_GRANT_READ_URI_PERMISSION — o'rnatuvchi faylni o'qiy olsin
 const UPDATE_CACHE_KEY = "app_update";
+// Sarlavha qatorining balandligi (holat panelisiz): navigatsiya kutubxonasining standarti — Android 64, iOS 44
+const HEADER_HEIGHT = Platform.OS === "ios" ? 44 : 64;
 
 configureAppUpdate({ own: OWN, save: (value) => writeCache(UPDATE_CACHE_KEY, value) });
 if (OWN) hydrateAppUpdate(readCache(UPDATE_CACHE_KEY));
@@ -175,16 +177,21 @@ export function UpdateGate() {
   if (state.mode === "grace") {
     if (dismissed) {
       return (
-        <Pressable
-          onPress={() => setDismissedCode(null)}
-          style={({ pressed }) => [styles.pill, { top: Math.max(insets.top, space.xs) + 8 }, pressed && styles.pillPressed]}
-          accessibilityRole="button"
-          accessibilityLabel={`Yangi versiya ${latest.version}, qolgan vaqt ${formatCountdown(state.remainingMs)}`}
-        >
-          <Text style={styles.pillText}>
-            {busy ? `⬇️ ${Math.round(progress.part * 100)}%` : `📲 ${shortCountdown(state.remainingMs)}`}
-          </Text>
-        </Pressable>
+        // Sarlavha qatori balandligidagi quti (holat paneli ostida): tugma uning ichida vertikal o'rtada turadi —
+        // chapdagi menyu tugmasi va «Yuk Ekspert» yozuvi bilan bir chiziqda (Azimjon, 2026-12-09)
+        <View pointerEvents="box-none" style={[styles.pillRow, { top: insets.top, height: HEADER_HEIGHT }]}>
+          <Pressable
+            onPress={() => setDismissedCode(null)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.pill, pressed && styles.pillPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Yangi versiya ${latest.version}, qolgan vaqt ${formatCountdown(state.remainingMs)}`}
+          >
+            <Text style={styles.pillText}>
+              {busy ? `⬇️ ${Math.round(progress.part * 100)}%` : `📲 ${shortCountdown(state.remainingMs)}`}
+            </Text>
+          </Pressable>
+        </View>
       );
     }
     return (
@@ -275,23 +282,21 @@ const styles = themed(() =>
     versionBadge: { fontSize: 13, fontWeight: "600", color: colors.hint },
     bannerTitle: { fontSize: 18, fontWeight: "700", color: colors.text, marginTop: 2 },
     bannerText: { fontSize: 14, lineHeight: 20, color: colors.text },
+    pillRow: { position: "absolute", right: 12, zIndex: 100, justifyContent: "center" },
     pill: {
-      position: "absolute",
-      right: 12,
-      zIndex: 100,
       backgroundColor: colors.warnBg,
       borderColor: colors.warnBorder,
       borderWidth: 1,
       borderRadius: 999,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
       elevation: 4,
       shadowColor: colors.shadow,
       shadowOpacity: 0.16,
       shadowRadius: 4,
     },
     pillPressed: { opacity: 0.75 },
-    pillText: { fontSize: 12, fontWeight: "700", color: colors.warnText },
+    pillText: { fontSize: 15, fontWeight: "700", color: colors.warnText },
     icon: { fontSize: 44, textAlign: "center" },
     title: { fontSize: 20, fontWeight: "700", color: colors.text, textAlign: "center" },
     text: { fontSize: 15, lineHeight: 21, color: colors.text, textAlign: "center" },
