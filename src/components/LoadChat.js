@@ -457,12 +457,12 @@ export function LoadChat() {
       ) : null}
       {quota ? (
         <View style={styles.quotaRow}>
-          <Text style={styles.quota}>
+          <Text style={styles.quota} numberOfLines={1}>
             24 soatda {quota.used} / {quota.limit} ta yuk
           </Text>
           {shareLine(quota.share) ? (
             <Pressable role="button" onPress={() => router.push("/tarqatish")} hitSlop={8} style={({ pressed }) => [styles.shareBtn, pressed && { opacity: 0.6 }]}>
-              <Text style={styles.shareBtnText}>{shareLine(quota.share)} ›</Text>
+              <Text style={styles.shareBtnText} numberOfLines={1}>{shareLine(quota.share)} ›</Text>
             </Pressable>
           ) : null}
         </View>
@@ -707,10 +707,11 @@ const styles = themed(() =>
     phoneChips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     phoneChip: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 16, backgroundColor: colors.soft },
     phoneChipText: { fontSize: 13, color: colors.accent, fontWeight: "600" },
-    quotaRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "center", columnGap: space.sm, rowGap: 6, paddingVertical: 8, paddingHorizontal: space.sm },
-    quota: { fontSize: 15, color: colors.hint, textAlign: "center" },
-    shareBtn: { paddingVertical: 8, paddingHorizontal: space.lg, borderRadius: 16, borderWidth: 1, borderColor: colors.accent },
-    shareBtnText: { fontSize: 17, fontWeight: "700", color: colors.accent },
+    // Bitta qator: chapda kunlik son, o'ngda havola (sig'masa son yozuvi qisqaradi, havola to'liq qoladi)
+    quotaRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", columnGap: space.sm, paddingVertical: 4, paddingHorizontal: space.sm },
+    quota: { fontSize: 13, color: colors.hint, flexShrink: 1 },
+    shareBtn: { paddingVertical: 2 },
+    shareBtnText: { fontSize: 14, fontWeight: "700", color: colors.accent },
     bar: {
       flexDirection: "row",
       alignItems: "flex-end",
