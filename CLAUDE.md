@@ -160,3 +160,14 @@ fetch versioned docs, `npx expo install`, never edit `android/`). Project backgr
   `@yuk/shared` resolves) — edits, `npm test`, `npx eslint src test`, push to `main`. No Android SDK/phone there: he
   pulls on his Windows PC and builds/installs (`npm run apk` or `npx expo run:android`). Before he builds: keep
   `version`/`versionCode` bumps in mind, and say what to test.
+- **Device guard (1.4.0, 2026-12-15, his «Yuk Ekspert ilovamizgaham guard kerak»):** the app registers the device on his own
+  devices server `https://apps.gtpro.uz` (`/data/AppsServer`, dashboard «Meduza», app id `yuk-ekspert`) and stops when he
+  bans the device there. `src/deviceGuard.js` = pure logic (fail-open: only a correctly SIGNED `banned` stops the app;
+  frozen stats batch; remote config reader; signature checked only when the ban state would change — P-256 in pure JS is
+  slow on Hermes), `src/guardCrypto.js` (ECDSA P-256 verify, `@noble/curves` loaded with `require` inside try/catch in
+  `src/guard.js` so a load failure can't crash the app), `src/guard.js` (AppState: foreground = `running` + heartbeat every
+  `nextSyncSec`, background = one `stopped`; deviceId = sha256(`appId:ANDROID_ID`)[0..32] via `expo-application`; fatal JS
+  errors → file → `POST /api/v1/crash` on next start), `components/GuardGate.js` (non-dismissible ban modal in the root
+  layout). Keys live in gitignored `keys/guard.json` → `app.config.js` `extra.guard`; no file = guard off, app builds and
+  works as before. No background job while the app is closed (a ban lands on the next open). `remoteConfig()` reader
+  exists, no keys are used yet. Not verified on a real phone by Claude.

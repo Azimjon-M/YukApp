@@ -1,10 +1,21 @@
-// app.json ustiga: Firebase fayli (google-services.json) bor bo'lsagina ulanadi — u git'ga kirmaydi (.gitignore),
-// Azimjonning kompyuterida YukApp ildizida turadi. Fayl yo'q bo'lsa ilova baribir yig'iladi, faqat bildirishnoma tokeni bo'lmaydi.
+// app.json ustiga ikki ixtiyoriy fayl ulanadi — ikkalasi ham git'ga kirmaydi (.gitignore), fayl yo'q bo'lsa ilova baribir yig'iladi:
+//   google-services.json — Firebase (bildirishnoma tokeni); yo'q bo'lsa bildirishnoma bo'lmaydi
+//   keys/guard.json      — qurilmalar serveri (apps.gtpro.uz) kalitlari {appId, appKey, publicKey, baseUrl};
+//                          yo'q bo'lsa qurilma nazorati (src/guard.js) o'chiq turadi
 const fs = require("node:fs");
 const path = require("node:path");
 
 module.exports = ({ config }) => {
-  const file = path.resolve("google-services.json"); // expo loyiha ildizidan ishga tushadi
-  if (!fs.existsSync(file)) return config;
-  return { ...config, android: { ...config.android, googleServicesFile: "./google-services.json" } };
+  let out = config;
+  const firebase = path.resolve("google-services.json"); // expo loyiha ildizidan ishga tushadi
+  if (fs.existsSync(firebase)) out = { ...out, android: { ...out.android, googleServicesFile: "./google-services.json" } };
+  const guard = path.resolve("keys", "guard.json");
+  if (fs.existsSync(guard)) {
+    try {
+      out = { ...out, extra: { ...out.extra, guard: JSON.parse(fs.readFileSync(guard, "utf8")) } };
+    } catch {
+      // buzilgan fayl — nazoratsiz yig'iladi
+    }
+  }
+  return out;
 };
