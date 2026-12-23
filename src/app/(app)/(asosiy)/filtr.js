@@ -1,5 +1,5 @@
 // «🎛 Filtr» — botdagi «🎛 Filtr» oynasining ilova ko'rinishi: qaysi e'lonlar kelsin.
-//   📥 Manba: 🌐 Hamma guruhlar (ichida turlari — ScopePicker), 📌 Men tanlagan guruhlar yoki 📣 (ro'yxat — GroupPicker) — BIRGA belgilanadi
+//   📥 Manba: 🌐 Hamma guruhlar (ichida ochiq / yopiq guruhlarim / boshqa yopiq — ScopePicker) yoki 📌 Faqat tanlangan guruhlar (ro'yxat — GroupPicker)
 //   🚚 Mashina turi va 📍 Yuk qayerdan ketsin — kamida 1 ta shart («✓ Hammasi» bor); tanlanmasa «Saqlash» da bo'lim
 //   qizil chegara bilan «Iltimos, kamida 1 ta tanlang» deydi va ekran o'sha bo'limga suriladi (filterForm.js filterErrors)
 // «💾 Saqlash» → PUT /pub/me/profile (bot ham darhol shu bo'yicha yuboradi) → «📋 Yuklar» ga qaytadi.
@@ -19,13 +19,11 @@ import {
   filterErrors,
   filterFromProfile,
   profileFromFilter,
-  partOn,
-  pickModeOf,
+  setMode,
   sourcesMax,
   takesAll,
   usesGroups,
   toggleAllRegions,
-  togglePart,
   toggleAllTrucks,
   toggleRegion,
   toggleSource,
@@ -67,7 +65,6 @@ export default function FilterScreen() {
   const [tried, setTried] = useState(false); // «Saqlash» bosildi — endi xatolar ko'rinadi (tanlangan zahoti yo'qoladi)
   const errors = tried ? filterErrors(form) : {};
   const all = takesAll(form); // «📣 hamma xabarlar» — filtr bo'limlari ko'rinmaydi
-  const every = pickModeOf(form) === "guruh_hammasi"; // ro'yxatdagi guruhlardan hamma xabar
   const scroll = useRef(null);
   const blockY = useRef({});
 
@@ -77,10 +74,9 @@ export default function FilterScreen() {
     else setForm(result.form);
   };
 
-  // Belgilar birga tanlanadi. Guruhlar yangi chegaradan ko'p bo'lsa — boshidagilari qoladi (aytib qo'yiladi)
-  const pickPart = (part) => {
-    const next = togglePart(form, part, me.plan);
-    if (!next) return toast("Kamida bittasi belgilangan bo'lsin");
+  // Rejim almashganda guruhlar yangi chegaradan ko'p bo'lsa — boshidagilari qoladi (aytib qo'yiladi)
+  const pickMode = (mode) => {
+    const next = setMode(form, mode, me.plan);
     if (next.sources.length < form.sources.length) toast(`Bu rejimda ko'pi bilan ${next.sources.length} ta guruh — qolganlari olib tashlandi`);
     setForm(next);
   };
@@ -118,15 +114,28 @@ export default function FilterScreen() {
           </View>
         ) : null}
 
-        <Block icon="📥" title="Qaysi guruhlardan?" hint="Bir nechtasini birga belgilash mumkin.">
-          <CheckRow title="🌐 Hamma guruhlar" sub="Yuk e'lonlari darhol. Qaysi turdagi guruhlardan — ostida belgilang" on={partOn(form, "tezkor")} onPress={() => pickPart("tezkor")} />
-          {partOn(form, "tezkor") ? <ScopePicker plan={me.plan} scopes={form.scopes} onChange={(scopes) => setForm({ ...form, scopes })} onLast={() => pickPart("tezkor")} /> : null}
-          <CheckRow title="📌 Men tanlagan guruhlar" sub="Ro'yxatdan o'zingiz belgilagan guruh va kanallar" on={partOn(form, "guruhlarim")} onPress={() => pickPart("guruhlarim")} />
+        <Block icon="📥" title="Qaysi guruhlardan?">
           <CheckRow
+            radio
+            title="🌐 Hamma guruhlar"
+            sub="Yuk e'lonlari darhol. Qaysi turdagi guruhlardan — ostida belgilang"
+            on={form.mode === "tezkor"}
+            onPress={() => setForm(setMode(form, "tezkor"))}
+          />
+          {form.mode === "tezkor" ? <ScopePicker plan={me.plan} scopes={form.scopes} onChange={(scopes) => setForm({ ...form, scopes })} /> : null}
+          <CheckRow
+            radio
+            title="📌 Men tanlagan guruhlar"
+            sub="Faqat siz belgilagan guruh va kanallardan"
+            on={form.mode === "guruhlarim"}
+            onPress={() => setForm(setMode(form, "guruhlarim", me.plan))}
+          />
+          <CheckRow
+            radio
             title="📣 Tanlangan guruhlardagi hamma xabarlar"
             sub={`Guruhda nima yozilsa — hammasi keladi (yuk bo'lmasa ham). Ko'pi bilan ${sourcesMax(me.plan, "guruh_hammasi")} ta guruh`}
-            on={partOn(form, "guruh_hammasi")}
-            onPress={() => pickPart("guruh_hammasi")}
+            on={form.mode === "guruh_hammasi"}
+            onPress={() => pickMode("guruh_hammasi")}
           />
           <Pressable
             role="link"
@@ -140,10 +149,10 @@ export default function FilterScreen() {
 
         {usesGroups(form) ? (
           <Block
-            icon={every ? "📣" : "📌"}
+            icon={all ? "📣" : "📌"}
             title="Qaysi guruh va kanallardan?"
             hint={
-              every
+              all
                 ? "Belgilagan guruhlaringizda nima yozilsa — hammasi ilovaga va botga keladi: yuk e'loni bo'lmasa ham. Ro'yxatda yo'q guruhni «➕ Guruh qo'shish» orqali qo'shing."
                 : "Belgilaganlaringizdagi yuk e'lonlari ilovaga va botga darhol, saralanmasdan keladi. Ro'yxatda yo'q guruhni «➕ Guruh qo'shish» orqali qo'shing."
             }
@@ -152,7 +161,7 @@ export default function FilterScreen() {
           >
             <GroupPicker
               form={form}
-              max={sourcesMax(me.plan, pickModeOf(form))}
+              max={sourcesMax(me.plan, form.mode)}
               onToggle={pickSource}
               onPageChange={() => scroll.current?.scrollTo({ y: Math.max(0, (blockY.current.groups ?? 0) - space.md), animated: true })}
             />

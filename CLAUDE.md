@@ -73,9 +73,7 @@ fetch versioned docs, `npx expo install`, never edit `android/`). Project backgr
 - **Group kinds inside «🌐 Hamma guruhlar» (2026-12-23, his «yopiq guruhlar yoki yopiq guruhlarimni birdaniga tanlab
   bo'lsin»):** `components/ScopePicker.js` — checkboxes ochiq / yopiq_ozim / yopiq → `profile.feed.scopes` (missing = all the
   plan allows). Rules in shared `roles.js` (`toggleScope`, `activeScopes`, `scopeWanted`); locked kinds open /obuna.
-  **Sources are checkboxes now (same day, his «Hamma guruhlar va yopiq guruh yoki guruhlarimni bir paytda»):** 🌐 / 📌 / 📣 can be
-  combined — `form.extra` → `profile.feed.extra` (`filterForm.js` `togglePart`, `partOn`, `pickModeOf`; rules in shared feed.js).
-  Not in any APK until the next build; saving the filter from an older APK drops `extra`.
+  The three sources 🌐 / 📌 / 📣 stay radio — exactly one (combining them was tried and rejected by him the same day).
 - **Filtr + new-loads badge (0.4.0, 2026-11-24, his «Yuklar, Filtr va Pauza … Filter esa Mashina, Qayerdan va Guruhlar
   huddi botdagidek … e'lonlar kelsa Yuklar btn qizil va ichida raqam … Saidbardagi Yuklar gaham»):** filter = bot's
   «🎛 Filtr»: source tezkor «🌐 Hamma guruhlar» | guruhlarim «📌 Faqat tanlangan» (`components/GroupPicker.js`, GET

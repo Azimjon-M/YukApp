@@ -8,9 +8,10 @@ import { FEED_SCOPES, activeScopes, availableScopes, toggleScope } from "@yuk/sh
 import { getFeedSources } from "../api.js";
 import { scopeCounts, scopeSub } from "../feedGroups.js";
 import { colors, space, themed } from "../theme.js";
+import { toast } from "../toast.js";
 import { CheckRow } from "../ui.js";
 
-export function ScopePicker({ plan, scopes, onChange, onLast }) {
+export function ScopePicker({ plan, scopes, onChange }) {
   const [counts, setCounts] = useState(null); // sonlar yuklanmasa ham tanlash ishlayveradi
   useFocusEffect(
     useCallback(() => {
@@ -28,7 +29,7 @@ export function ScopePicker({ plan, scopes, onChange, onLast }) {
     if (!open.includes(id)) return router.push("/obuna");
     const next = toggleScope(plan, scopes, id);
     if (next) onChange(next);
-    else onLast(); // oxirgi turi olindi — «Hamma guruhlar» ning o'zi o'chadi (boshqa belgi bo'lsa)
+    else toast("Kamida bittasi belgilangan bo'lsin");
   };
 
   return (
