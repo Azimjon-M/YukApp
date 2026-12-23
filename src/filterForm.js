@@ -4,7 +4,7 @@
 //   «tanlamasam ham ishlamoqda… validatsiya kerak»), «✓ Hammasi» bilan hammasini birdan. Serverga hammasi tanlangani
 //   bo'sh ro'yxat bo'lib boradi (bo'sh = hammasi, joyi yozilmagan e'lonlar ham) — bot va eski profillar shu ma'noda.
 // Qoidalar @yuk/shared feed.js da (bot va server ham shu bilan tekshiradi).
-import { FEED_MODES, FEED_SOURCES_MAX, PLANS, sourcesLimitText, REGION_IDS, TRUCK_FILTER_IDS, choiceMode, emptyProfile, feedOf, sanitizeFeed } from "@yuk/shared";
+import { FEED_MODES, FEED_SOURCES_MAX, PLANS, sourcesLimitText, REGION_IDS, TRUCK_FILTER_IDS, choiceMode, emptyProfile, feedOf, feedScopes, sanitizeFeed } from "@yuk/shared";
 
 export const PICK_ONE = "Iltimos, kamida 1 ta tanlang";
 export const PICK_GROUP = "Kamida bitta guruh yoki kanalni tanlang";
@@ -24,6 +24,7 @@ export function filterFromProfile(profile) {
     sources: [...feed.sources],
     regions: all(feed.regions, REGION_IDS),
     trucks: all(feed.trucks, TRUCK_FILTER_IDS),
+    scopes: feedScopes(profile), // «Hamma guruhlar» ichidagi turlar ([] — obunadagi hammasi; @yuk/shared toggleScope)
   };
 }
 
@@ -95,6 +96,7 @@ export function profileFromFilter(form, profile) {
     sources: form.sources,
     regions: allRegions(form) || takesAll(form) ? [] : form.regions,
     trucks: allTrucks(form) || takesAll(form) ? [] : form.trucks,
+    scopes: form.mode === "tezkor" ? form.scopes : [],
   });
   if (result.error) return { error: result.error };
   const base = profile ?? emptyProfile();
@@ -107,5 +109,6 @@ export function filterChanged(form, profile) {
   const same = (x, y) => x.length === y.length && x.every((v) => y.some((w) => sameKey(v, w)));
   // «hamma xabarlar» rejimida mashina va joy ishlatilmaydi — ulardagi farq o'zgarish emas
   const filters = takesAll(form) || (same(a.trucks, form.trucks) && same(a.regions, form.regions));
-  return a.mode !== form.mode || !filters || !same(a.sources, form.sources);
+  const scopes = form.mode !== "tezkor" || same(a.scopes, form.scopes ?? []);
+  return a.mode !== form.mode || !filters || !scopes || !same(a.sources, form.sources);
 }

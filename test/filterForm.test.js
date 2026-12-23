@@ -17,7 +17,7 @@ import {
 } from "../src/filterForm.js";
 
 test("filterFromProfile: profil yo'q — hamma guruhlar, filtrsiz", () => {
-  assert.deepEqual(filterFromProfile(null), { mode: "tezkor", sources: [], regions: [], trucks: [] });
+  assert.deepEqual(filterFromProfile(null), { mode: "tezkor", sources: [], regions: [], trucks: [], scopes: [] });
 });
 
 test("filterFromProfile: saqlangan profilda bo'sh ro'yxat — hammasi belgilangan", () => {
@@ -28,7 +28,7 @@ test("filterFromProfile: saqlangan profilda bo'sh ro'yxat — hammasi belgilanga
 
 test("filterFromProfile: guruhlarim + filtrlar", () => {
   const profile = { feed: { mode: "guruhlarim", sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"] } };
-  assert.deepEqual(filterFromProfile(profile), { mode: "guruhlarim", sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"] });
+  assert.deepEqual(filterFromProfile(profile), { mode: "guruhlarim", sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"], scopes: [] });
 });
 
 test("toggle: mashina, viloyat, guruh (harf katta-kichikligi farqsiz)", () => {
@@ -119,4 +119,15 @@ test("«📣 hamma xabarlar» rejimi: guruh shart, filtr yo'q, chegara Free 3 / 
   assert.deepEqual(saved.feed, { mode: "guruh_hammasi", sources: ["@aaaa1", "@bbbb2", "@cccc3"] });
   assert.equal(filterFromProfile(saved).mode, "guruh_hammasi");
   assert.equal(filterChanged({ ...filterFromProfile(saved), trucks: ["fura"] }, saved), false, "filtr farqi bu rejimda o'zgarish emas");
+});
+
+test("«Hamma guruhlar» ichidagi turlar: saqlanadi, o'zgarish seziladi, boshqa rejimda yozilmaydi", () => {
+  const form = { ...toggleAllRegions(toggleAllTrucks(filterFromProfile(null))), scopes: ["yopiq_ozim"] };
+  const { profile } = profileFromFilter(form, null);
+  assert.deepEqual(profile.feed, { mode: "tezkor", sources: [], scopes: ["yopiq_ozim"] });
+  assert.deepEqual(filterFromProfile(profile).scopes, ["yopiq_ozim"]);
+  assert.equal(filterChanged(form, profile), false);
+  assert.equal(filterChanged({ ...form, scopes: [] }, profile), true);
+  const groups = profileFromFilter({ ...form, mode: "guruhlarim", sources: ["@Birinchi"] }, null).profile;
+  assert.equal(groups.feed.scopes, undefined);
 });

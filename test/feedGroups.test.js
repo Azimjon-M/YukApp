@@ -12,7 +12,9 @@ import {
   membersText,
   pageButtons,
   pageOf,
+  scopeCounts,
   scopeOptions,
+  scopeSub,
   selectGroupScope,
 } from "../src/feedGroups.js";
 
@@ -72,4 +74,12 @@ test("selectGroupScope: Telegram akkaunti bog'lanmagan bo'lsa «Akkauntimdagi» 
   assert.deepEqual(selectGroupScope("own", false), { scope: "all", needsAccount: true, message: OWN_NO_ACCOUNT_HINT });
   assert.deepEqual(selectGroupScope("own", true), { scope: "own", needsAccount: false, message: null });
   assert.deepEqual(selectGroupScope("all", false), { scope: "all", needsAccount: false, message: null });
+});
+
+test("scopeCounts / scopeSub: turlar bo'yicha soni va qulf matni", () => {
+  const sources = [{ closed: false }, { closed: false, own: true }, { closed: true, own: true }, { closed: true, own: false }];
+  assert.deepEqual(scopeCounts({ sources, hiddenClosed: 5 }), { ochiq: 2, yopiq_ozim: 1, yopiq: 6 });
+  assert.match(scopeSub("yopiq", { locked: true }), /Max/);
+  assert.match(scopeSub("yopiq_ozim", { locked: true }), /Pro/);
+  assert.match(scopeSub("yopiq_ozim", { count: 0 }), /ulang/);
 });

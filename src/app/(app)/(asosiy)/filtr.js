@@ -1,5 +1,5 @@
 // «🎛 Filtr» — botdagi «🎛 Filtr» oynasining ilova ko'rinishi: qaysi e'lonlar kelsin.
-//   📥 Manba: 🌐 Hamma guruhlar yoki 📌 Faqat tanlangan guruhlar (ro'yxat — GroupPicker)
+//   📥 Manba: 🌐 Hamma guruhlar (ichida ochiq / yopiq guruhlarim / boshqa yopiq — ScopePicker) yoki 📌 Faqat tanlangan guruhlar (ro'yxat — GroupPicker)
 //   🚚 Mashina turi va 📍 Yuk qayerdan ketsin — kamida 1 ta shart («✓ Hammasi» bor); tanlanmasa «Saqlash» da bo'lim
 //   qizil chegara bilan «Iltimos, kamida 1 ta tanlang» deydi va ekran o'sha bo'limga suriladi (filterForm.js filterErrors)
 // «💾 Saqlash» → PUT /pub/me/profile (bot ham darhol shu bo'yicha yuboradi) → «📋 Yuklar» ga qaytadi.
@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { REGIONS, TRUCK_FILTERS } from "@yuk/shared";
 import { saveProfile } from "../../../api.js";
 import { GroupPicker } from "../../../components/GroupPicker.js";
+import { ScopePicker } from "../../../components/ScopePicker.js";
 import { showError } from "../../../components/settingsUi.js";
 import {
   allRegions,
@@ -117,10 +118,11 @@ export default function FilterScreen() {
           <CheckRow
             radio
             title="🌐 Hamma guruhlar"
-            sub="Hamma guruhlardagi yuk e'lonlari — darhol"
+            sub="Yuk e'lonlari darhol. Qaysi turdagi guruhlardan — ostida belgilang"
             on={form.mode === "tezkor"}
             onPress={() => setForm(setMode(form, "tezkor"))}
           />
+          {form.mode === "tezkor" ? <ScopePicker plan={me.plan} scopes={form.scopes} onChange={(scopes) => setForm({ ...form, scopes })} /> : null}
           <CheckRow
             radio
             title="📌 Faqat tanlangan guruhlar"

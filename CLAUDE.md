@@ -70,6 +70,9 @@ fetch versioned docs, `npx expo install`, never edit `android/`). Project backgr
   (`failed` + `editText`) with «✏️ Tahrirlash» (puts it back into the input); confirm stage also has «✏️ Tahrirlash»; phone
   stage = card + `PhoneAsk` (input prefilled with the saved/own phone, chips for other saved ones) + «✅ Yuborish»
   (`pickLoadPhone(phone, true)` → server sets the phone AND sends) + «❌ E'lonni bekor qilish».
+- **Group kinds inside «🌐 Hamma guruhlar» (2026-12-23, his «yopiq guruhlar yoki yopiq guruhlarimni birdaniga tanlab
+  bo'lsin»):** `components/ScopePicker.js` — checkboxes ochiq / yopiq_ozim / yopiq → `profile.feed.scopes` (missing = all the
+  plan allows). Rules in shared `roles.js` (`toggleScope`, `activeScopes`, `scopeWanted`); locked kinds open /obuna.
 - **Filtr + new-loads badge (0.4.0, 2026-11-24, his «Yuklar, Filtr va Pauza … Filter esa Mashina, Qayerdan va Guruhlar
   huddi botdagidek … e'lonlar kelsa Yuklar btn qizil va ichida raqam … Saidbardagi Yuklar gaham»):** filter = bot's
   «🎛 Filtr»: source tezkor «🌐 Hamma guruhlar» | guruhlarim «📌 Faqat tanlangan» (`components/GroupPicker.js`, GET

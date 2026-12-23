@@ -87,3 +87,25 @@ export function pageButtons(page, pages, slots = 7) {
   const around = Math.floor((side - 2) / 2);
   return [0, "gap", ...Array.from({ length: side - 2 }, (_, i) => current - around + i), "gap", pages - 1];
 }
+
+// «🌐 Hamma guruhlar» ostidagi turlar (ScopePicker) soni. data — GET /pub/me/feed-sources; hiddenClosed — obunada
+// ko'rinmaydigan boshqa yopiq guruhlar
+export function scopeCounts({ sources = [], hiddenClosed = 0 } = {}) {
+  const count = (test) => sources.filter(test).length;
+  return {
+    ochiq: count((s) => !s.closed),
+    yopiq_ozim: count((s) => s.closed && s.own),
+    yopiq: count((s) => s.closed && !s.own) + (hiddenClosed ?? 0),
+  };
+}
+
+const SCOPE_SUBS = {
+  ochiq: "Hammaga ochiq guruh va kanallar",
+  yopiq_ozim: "O'z akkauntingiz a'zo bo'lgan yopiq guruhlar",
+  yopiq: "Biz kuzatadigan qolgan yopiq guruhlar",
+};
+export function scopeSub(id, { locked = false, count = null } = {}) {
+  if (locked) return id === "yopiq" ? "💎 Max obunada ochiladi" : "⭐ Pro obunada ochiladi";
+  if (id === "yopiq_ozim" && count === 0) return "Hozircha yo'q — Sozlamalarda Telegram akkauntingizni ulang";
+  return SCOPE_SUBS[id];
+}
