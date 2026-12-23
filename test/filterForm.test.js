@@ -17,7 +17,7 @@ import {
 } from "../src/filterForm.js";
 
 test("filterFromProfile: profil yo'q — hamma guruhlar, filtrsiz", () => {
-  assert.deepEqual(filterFromProfile(null), { mode: "tezkor", sources: [], regions: [], trucks: [], scopes: [] });
+  assert.deepEqual(filterFromProfile(null), { mode: "tezkor", extra: null, sources: [], regions: [], trucks: [], scopes: [] });
 });
 
 test("filterFromProfile: saqlangan profilda bo'sh ro'yxat — hammasi belgilangan", () => {
@@ -28,7 +28,7 @@ test("filterFromProfile: saqlangan profilda bo'sh ro'yxat — hammasi belgilanga
 
 test("filterFromProfile: guruhlarim + filtrlar", () => {
   const profile = { feed: { mode: "guruhlarim", sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"] } };
-  assert.deepEqual(filterFromProfile(profile), { mode: "guruhlarim", sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"], scopes: [] });
+  assert.deepEqual(filterFromProfile(profile), { mode: "guruhlarim", extra: null, sources: ["@Birinchi"], regions: ["fargona"], trucks: ["isuzu"], scopes: [] });
 });
 
 test("toggle: mashina, viloyat, guruh (harf katta-kichikligi farqsiz)", () => {
@@ -130,4 +130,17 @@ test("«Hamma guruhlar» ichidagi turlar: saqlanadi, o'zgarish seziladi, boshqa 
   assert.equal(filterChanged({ ...form, scopes: [] }, profile), true);
   const groups = profileFromFilter({ ...form, mode: "guruhlarim", sources: ["@Birinchi"] }, null).profile;
   assert.equal(groups.feed.scopes, undefined);
+});
+
+test("«Hamma guruhlar» + tanlangan guruhlar birga (2026-12-23)", async () => {
+  const { partOn, togglePart } = await import("../src/filterForm.js");
+  let form = toggleAllRegions(toggleAllTrucks(filterFromProfile(null)));
+  assert.equal(togglePart(form, "tezkor"), null, "yagona belgi olinmaydi");
+  form = toggleSource(togglePart(form, "guruhlarim", "max"), "@Birinchi", "max").form;
+  assert.deepEqual(["tezkor", "guruhlarim", "guruh_hammasi"].map((p) => partOn(form, p)), [true, true, false]);
+  const { profile } = profileFromFilter({ ...form, scopes: ["yopiq_ozim"] }, null);
+  assert.deepEqual(profile.feed, { mode: "tezkor", sources: ["@Birinchi"], scopes: ["yopiq_ozim"], extra: "guruhlarim" });
+  assert.equal(filterChanged(filterFromProfile(profile), profile), false);
+  assert.equal(togglePart(form, "tezkor").mode, "guruhlarim", "«Hamma» olinsa — faqat tanlanganlari");
+  assert.deepEqual(profileFromFilter({ ...form, extra: "guruh_hammasi", sources: [] }, null).errors, { groups: "Kamida bitta guruh yoki kanalni tanlang" });
 });
